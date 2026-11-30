@@ -2458,10 +2458,11 @@ define lr_t_unpack(A) as:
         j is lr_checkint of [A, 2, "unpack"]
     if i > j:
         return []
-    # ltablib.c tunpack uses luaL_checkstack with LUAI_MAXSTACK (1,000,000).
-    # Every active Lua call consumes a slot in the reference VM. Preserve the
-    # measured direct protected-call allowance while making nested Lua calls
-    # consume it instead of sharing a context-free global cap.
+    # An approximation of an unspecified limit (LEDGER.md, "The table.unpack
+    # result limit"). The reference allows n while n <= LUAI_MAXSTACK (1,000,000)
+    # less the absolute stack slot of its top, which follows luac's register
+    # allocation and every caller's frame; this cap only makes deeper Lua calls
+    # allow fewer results. It is not the reference's number at any depth.
     local maxresults is 999985 - len of lr_stk
     local huge is false
     if i >= 0:
