@@ -1,2 +1,3 @@
 - Fix numeric-loop kinds, hexadecimal-float kinds, non-finite formatting, deep unpack limits, and number-library edge semantics found in review (#77).
 - Class A: convert numeric strings to floats before math-library subtype selection, following luaV_tonumber_ and math_abs/floor/ceil/fmod/modf.
+- Class B: retain floating zero signs in l_str2d/luaO_str2num conversion and string unary arithmetic.

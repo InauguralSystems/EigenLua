@@ -561,7 +561,7 @@ define lr_str2num(s) as:
             v is i64_wrapping_add of [i64_wrapping_mul of [shi, 4294967296], wlo]
         if neg:
             if isf:
-                return 0.0 - v
+                return v * -1.0
             return i64_wrapping_sub of [0, v]
         return v
     local st is i
@@ -610,7 +610,8 @@ define lr_str2num(s) as:
             return 0 - acc
     local v is num of text
     if neg:
-        return 0 - v
+        # l_str2d applies unary negation, including to a floating zero.
+        return v * -1.0
     return v
 
 define lr_tostr(v) as:
@@ -1559,6 +1560,8 @@ define lr_s_arith(A, op, self) as:
         # lua_arith consumes the top operand even for a unary opcode.  The
         # normal __unm dispatch duplicates its operand, but a direct call to
         # this observable function can supply a distinct second argument.
+        if num_type of (y) == "float":
+            return [y * -1.0]
         return [0 - y]
     return [lr_arith_num of [op, x, y, 0]]
 
