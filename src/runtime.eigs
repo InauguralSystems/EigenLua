@@ -1438,6 +1438,13 @@ define lr_sub(a, b, site) as:
         return a - b
     return lr_arith of ["-", a, b, site]
 
+# lcode.c finishbinexpneg: OP_ADDI on numbers, with the original __sub
+# operands/event retained for OP_MMBINI (including string coercion).
+define lr_subi(a, b, site) as:
+    if type of a == "num":
+        return lr_add of [a, 0 - b, site]
+    return lr_sub of [a, b, site]
+
 define lr_mul(a, b, site) as:
     if type of a == "num" and type of b == "num":
         if num_type of (a) == "int" and num_type of (b) == "int":

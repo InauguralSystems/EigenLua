@@ -710,6 +710,13 @@ define em_expr(E, e) as:
             return em_andor of [E, e]
         local site is em_site of [E, e.line, em_desc of [E, e.a], em_desc of [E, e.b]]
         local cs is em_operands of [E, [e.a, e.b]]
+        if e.op == "-":
+            # finishbinexpneg emits OP_ADDI for integer constants whose
+            # value AND negation fit sC (-127..127). MMBINI retains the
+            # original constant for a __sub fallback.
+            local rhs is em_folded_key of (e.b)
+            if rhs != null and rhs[0] == "int" and rhs[1] >= -127 and rhs[1] <= 127:
+                return "(lr_subi of [" + cs[0] + ", " + cs[1] + ", " + site + "])"
         return "(" + (em_binop_fn of (e.op)) + " of [" + cs[0] + ", " + cs[1] + ", " + site + "])"
     throw of (["INTERNAL", "unknown expression " + k])
 

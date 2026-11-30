@@ -6,3 +6,4 @@
 - Class G: use packint-style shifts/masks for integer words and convert to float before Kfloat magnitude handling.
 - Class H: sign-extend only Kint in packint; zero-fill oversized unsigned integers and string lengths.
 - Class I (unpack): decode float32 exponent 255 as infinity or NaN, following str_unpack Kfloat.
+- Class J: emit addition of the negated small integer constant for subtraction, retaining __sub fallback operands as finishbinexpneg does.
