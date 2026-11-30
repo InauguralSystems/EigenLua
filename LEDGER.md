@@ -5,10 +5,10 @@ failure tables below preserve historical measurements; the number-layer measurem
 
 - **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-3`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
-- **Current grade:** D=208/222 (the 44 sweep rows and both unpack rows graded on 2026-11-30:
-  `SUMMARY S=0/0 D=39/46 ... diverge=7`; the other 176 D rows are unchanged from the builder's full run). The full
-  `--tier all --ledger` line is CI's on the pushed head; on this 2-core box `cstack.lua` and `gc.lua` time out
-  (rc=124), on the base `c39c7bb` too.
+- **Current grade (number sweep round 1, CI run 46531292233 on `56e7e9b`, 2026-11-30):**
+  `SUMMARY S=3/23 D=208/222 fail=15 diverge=14 hang=1 crash=0 unsupported=4 examined=245 assert=trusted`,
+  `LEDGER expected=34 observed=34 unexpected=0 missing=0 mismatched=0 improved=0`. On the 2-core dev box
+  `cstack.lua` and `gc.lua` time out (rc=124), on the base `c39c7bb` too; CI's runner does not.
 - **Grader verdict, round 15 (Tier D, measured 2026-10-28):**
   `SUMMARY S=0/0 D=145/157 fail=0 diverge=12 hang=0 crash=0 unsupported=0 examined=157 assert=n/a`.
 - **Grader verdict, round 15 (Tier S, measured 2026-10-28):**
