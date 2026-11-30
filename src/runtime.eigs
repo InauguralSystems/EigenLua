@@ -1562,7 +1562,8 @@ define lr_s_arith(A, op, self) as:
         # this observable function can supply a distinct second argument.
         if num_type of (y) == "float":
             return [y * -1.0]
-        return [0 - y]
+        # lobject.c intarith(LUA_OPUNM) is unsigned modular negation.
+        return [i64_wrapping_sub of [0, y]]
     return [lr_arith_num of [op, x, y, 0]]
 
 define lr_s_add(A) as:
