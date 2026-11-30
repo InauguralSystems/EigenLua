@@ -1,0 +1,9 @@
+# EigenScript gap: lib/math.eigs log2 is a ratio of natural logarithms,
+# whereas Lua 5.4.9 lmathlib.c math_log calls the host libm log2/log10.
+# There is no log2/log10 builtin in the pinned VM. Load its documented
+# stdlib operation here (this path is the supplied phase2-consumers-3 pin).
+# Lua log2(3) = 1.5849625007211561; expected bits 4609816855700290920.
+# Actual: [1.5849625007211563, 4609816855700290921].
+load_file of "/home/jon/src/wt/es-pc3/lib/math.eigs"
+x is log2 of 3.0
+print of [x, f64_bits of x]

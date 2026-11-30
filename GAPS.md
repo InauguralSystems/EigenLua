@@ -15,6 +15,12 @@ Every ledger entry is exactly one of:
 
 The number sweep charges class C to `gaps/nan-sign.eigs`: scalar arithmetic, negation, and `f64_from_bits` all canonicalize NaNs, so the sign printed by Lua cannot survive the direct value mapping. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
 
+`gaps/log-base.eigs` records class E: the pinned VM exposes natural `log`,
+and its stdlib `log2`/`log10` use a ratio plus an exact-power correction.
+They do not provide the host libm calls used by `lmathlib.c math_log`.
+The three-line probe returns `log2(3)` bits 4609816855700290921 instead of
+Lua's 4609816855700290920; the five class E lines remain unrepaired here.
+
 ### Probe census on the pinned runtime
 
 Measured on EigenScript v0.48.0 at `phase2-consumers-1` on 2026-11-19.
