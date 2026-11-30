@@ -1,12 +1,12 @@
-# EigenLua front end: divergence ledger (number-layer repair 3)
+# EigenLua front end: divergence ledger (number sweep round 1)
 
 Every row of `tools/grade.sh --candidate bin/eigenlua --tier all` that is not PASS/MATCH, classified. The detailed
 failure tables below preserve historical measurements; the number-layer measurement below uses EigenScript v0.48.0.
 
-- **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-1`. Older measurements below are explicitly historical.
+- **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-3`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
-- **Current grade (runtime-next round 2, measured 2026-11-30):**
-  `SUMMARY S=3/23 D=171/178 fail=15 diverge=7 hang=1 crash=0 unsupported=4 examined=201 assert=trusted`.
+- **Current grade (number sweep round 1, measured 2026-11-30; ledger gate FAIL):**
+  `SUMMARY S=3/23 D=201/222 fail=13 diverge=21 hang=3 crash=0 unsupported=4 examined=245 assert=trusted`.
 - **Grader verdict, round 15 (Tier D, measured 2026-10-28):**
   `SUMMARY S=0/0 D=145/157 fail=0 diverge=12 hang=0 crash=0 unsupported=0 examined=157 assert=n/a`.
 - **Grader verdict, round 15 (Tier S, measured 2026-10-28):**
@@ -41,6 +41,45 @@ classes. Tier S has 23 rows.  The current class totals are computed from the
 current tables in the **Counts** section rather than carried forward from those
 historical measurements.
 
+## Differential number sweep, round 1
+
+The baseline at `c39c7bb` reproduced 1,657 differing output lines across 44
+files. After repairs, `classes.py` reports only C=42, E=5, I-pack=12 and
+NUL=826; A, B, D, F, G, H, I-unpack, J and K are zero, with no
+UNCLASSIFIED lines. The final baseline check is
+`files=44 kept=78289 fixed=772 regressed=0`.
+
+G's repair makes 41 lines match and exposes nine existing NUL truncations;
+H's ten repaired byte lists likewise reach NUL truncation. H was checked
+before string conversion against Lua's string.byte in 24 cases: 9/16-byte,
+signed/unsigned, both byte orders, and -1/-2/mininteger. I-unpack repairs
+five named lines plus one previously NUL-labelled line. J's 54-case check
+also covers constant boundaries, integer endpoints and __sub operands.
+
+Sweep-only grade (exit 1 because runtime gaps remain):
+`SUMMARY S=0/0 D=30/44 fail=0 diverge=14 hang=0 crash=0 unsupported=0 examined=44 assert=n/a`.
+The 14 sweep first-difference rows below are copied from that grader run.
+
+The once-only full ledger run exited 1 with
+`LEDGER expected=41 observed=41 unexpected=0 missing=0 mismatched=2 improved=0`.
+All 222 D rows retain their expected verdict/first-difference line; the
+171 pre-sweep MATCH rows remain MATCH. S/cstack.lua and S/gc.lua instead
+time out (rc=124, no printed count) before their required FAIL/261 and
+FAIL/5010 results. Both are named **FAIL: timeout** for this round.
+
+A frozen `git archive c39c7bb` candidate, run sequentially on the same
+pinned VM with `tools/grade.sh --tier S --only cstack.lua,gc.lua`, also
+reports HANG/rc=124/count=none for both rows. These are baseline failures
+outside the authorized numeric classes. The Tier S table below deliberately
+preserves FAIL and its 261/5010 count floors; this measurement does not
+relax them. The full ledger gate's required exit 0 remains unmet.
+
+**Sweep caveat:** `sweep_nul_0.lua` first differs at line 1 for
+`nul-in-string`, but six later `pack(d/n, inf/NaN)` lines also meet the
+`f64_to_bytes` refusal proved by `nonfinite-bytes.eigs`. The rule requiring
+runtime gaps to be fixed in EigenScript prevents making this row NUL-only
+in EigenLua. No encoder workaround or oracle edit was applied.
+
 ## Integer-kind row: before repair
 
 At base `6048882a21e3228929f09de44679e4419f19beed`, the new 60-line
@@ -70,8 +109,8 @@ the fourteen-row measurement was `TOTAL differ=105 incomplete=0`.  Per row:
 These historical differences were repaired or removed from the measured output in review 3. The former `float-sign` entry was a false gap: v0.48.0 documents `f64_bits`, and multiplication by `-1.0` constructs negative zero while its bits expose the sign.
 
 On runtime-next round 2, measured 2026-11-30,
-the Tier D grade is `D=171/178`.  Its seven divergence rows are exactly the
-seven rows in the Tier D table below; `nil_number.lua` and `ops_matrix.lua`
+the Tier D grade is `D=171/178`.  Its seven divergence rows are the original
+seven rows retained in the Tier D table below; `nil_number.lua` and `ops_matrix.lua`
 both MATCH.
 
 ## Classes
@@ -89,11 +128,11 @@ A row's class is the class of its **first failure**. Its first ten failures were
 
 | class | rows | S | D |
 |---|---|---|---|
-| EigenScript gap | 19 | 12 | 7 |
+| EigenScript gap | 33 | 12 | 21 |
 | out of scope | 7 | 7 | 0 |
 | front-end bug (open) | 1 | 1 | 0 |
 | unspecified | 0 | 0 | 0 |
-| PASS / MATCH | 174 | 3 | 171 |
+| PASS / MATCH | 204 | 3 | 201 |
 
 **Scope of the "front-end bug (open)" row: graded rows only.** Its one row is
 `sort.lua`; the count says nothing about code the corpus does not reach, and
@@ -133,8 +172,9 @@ a front-end bug, fixed this round.
 
 ## Gap reproducers
 
-Each is run as `eigenscript gaps/<file>`. This is its stdout on 686d3b7d; re-run on v0.45.0 in round 6, every
-output is the same (vm-op-cost's timings vary).
+Each is run as `$EIGENSCRIPT gaps/<file>`. The C/E/I sweep probes below were run
+on `phase2-consumers-3` on 2026-11-30; the NUL probe was rerun there too.
+Other entries retain their historical 686d3b7d/v0.45.0 measurements (vm-op-cost's timings vary).
 
 | file | gap | stdout | rows it explains |
 |---|---|---|---|
@@ -145,7 +185,7 @@ output is the same (vm-op-cost's timings vary).
 | `nonfinite-bytes.eigs` | f64_to_bytes refuses infinity/NaN (class I-pack). | `inf`, then `f64_to_bytes: expected a finite number` at line 7 on `phase2-consumers-3`. | D: sweep_pack_0 (six packok status lines), sweep_nul_0 (six pack-byte lines); 12 differences. |
 | `log-base.eigs` | Missing host libm base-log operations (class E). | `[1.5849625007211563, 4609816855700290921]`; Lua math_log calls log2 and gets bits 4609816855700290920. Three-line probe uses the pinned stdlib. | D: sweep_math_0 through sweep_math_4 (5 differing lines). |
 | `nan-sign.eigs` | Scalar NaNs lose their IEEE sign (class C). | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3`; three-line arithmetic/negation/constructor probe. | D: sweep_format_0 through sweep_format_4, sweep_misc_0, sweep_tonumber_0 (42 differing lines). |
-| `nul-in-string.eigs` | Strings are NUL-terminated. | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | D: number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |
+| `nul-in-string.eigs` | Strings are NUL-terminated. | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | D: sweep_nul_0 (line 1), number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |
 | `call-depth.eigs` | 4093 VM frames, against Lua's 200000 levels; a Lua call costs three frames, so a program overflows at 1362 Lua levels (round 3 said about 5000 frames and two per call). | `{"kind": "limit", "message": "call stack overflow", "line": 18}` | S: calls (111), errors (553). |
 | `no-tail-calls.eigs` | No proper tail calls. | `{"kind": "limit", "message": "call stack overflow", "line": 13}` | S: calls (119, 122, 176). |
 | `no-weak-refs.eigs` | No weak references and no finalizers. | `[{"x": 1}]` (and `eigenscript --api` lists no weak/finalizer builtin) | S: closure (HANG), gengc, coroutine (417), gc. |
@@ -234,9 +274,9 @@ fails correctly.
 | vararg.lua | **PASS** | 80 | | |
 | verybig.lua | UNSUPPORTED | 5 | out of scope | 141 OOS (`os.tmpname`); 147 OOS (`io.close`); 148 OOS (`dofile` of the file); 149 OOS (`os.remove`). Then it runs to the end. |
 
-## Tier D: DIVERGE (7 rows)
+## Tier D: DIVERGE (21 rows)
 
-Seven rows retain the `nul-in-string` EigenScript gap. Integer-kind decimal
+The seven pre-sweep rows retain the `nul-in-string` EigenScript gap. Integer-kind decimal
 formatting and wrapping arithmetic moved `int_maxinteger.lua`,
 `int_past53.lua`, `int_wrap.lua`, and `rng_xoshiro.lua` from DIVERGE to MATCH
 on the next runtime; `ops_matrix.lua` also MATCHes.  The first difference of
@@ -251,6 +291,20 @@ each remaining row is recorded from the grade below.
 | str_len.lua | line 3 `3` vs `1` | EigenScript gap | `nul-in-string` |
 | utf8_lib.lua | line 9 `utf8.charpattern` embedded-NUL bytes are truncated | EigenScript gap | UTF-8 decoding now restores the integer kind; remaining differences are `nul-in-string`. |
 | math_fmod_ult_reverse.lua | line 16: reversed embedded-NUL string is truncated | EigenScript gap | `nul-in-string`; output lines 12 and 13 at the int64 endpoints match exactly. |
+| sweep_format_0.lua | line 347 ref=fmt(%.3e,-nan) (str:[nan]) cand=fmt(%.3e,-nan) (str:[-nan]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
+| sweep_format_1.lua | line 347 ref=fmt(%E,-nan) (str:[NAN]) cand=fmt(%E,-nan) (str:[-NAN]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
+| sweep_format_2.lua | line 347 ref=fmt(%10.2e,-nan) (str:[       nan]) cand=fmt(%10.2e,-nan) (str:[      -nan]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
+| sweep_format_3.lua | line 347 ref=fmt(%-12.3e&#124;,-nan) (str:[nan         &#124;]) cand=fmt(%-12.3e&#124;,-nan) (str:[-nan        &#124;]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
+| sweep_format_4.lua | line 248 ref=fmt(%e,-nan) (str:[nan]) cand=fmt(%e,-nan) (str:[-nan]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
+| sweep_math_0.lua | line 1917 ref=math.log(3,2) (float:1.5849625007211561) cand=math.log(3,2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
+| sweep_math_1.lua | line 2065 ref=math.log(s"3",2) (float:1.5849625007211561) cand=math.log(s"3",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
+| sweep_math_2.lua | line 1818 ref=math.log(s" 3 ",2) (float:1.5849625007211561) cand=math.log(s" 3 ",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
+| sweep_math_3.lua | line 1707 ref=math.log(3.0,2) (float:1.5849625007211561) cand=math.log(3.0,2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
+| sweep_math_4.lua | line 1818 ref=math.log(s"3.0",2) (float:1.5849625007211561) cand=math.log(s"3.0",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
+| sweep_misc_0.lua | line 546 ref=concatsep(-nan) (str:[1nan2.5nanx]) cand=concatsep(-nan) (str:[1-nan2.5-nanx]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
+| sweep_nul_0.lua | line 1 ref=pack(i1,0) 00 (int:0 int:2) cand=pack(i1,0)  ERR bad argument #2 to 'string.unpack' (data str | EigenScript gap | `nul-in-string` at the first difference; later six I-pack refusals also remain (see the sweep caveat). |
+| sweep_pack_0.lua | line 1903 ref=packok(d,inf) ok cand=packok(d,inf) ERR EigenScript value error: f64_to_bytes: exp | EigenScript gap | `nonfinite-bytes.eigs` (I-pack): f64_to_bytes refuses infinity/NaN; float32 decoding now matches. |
+| sweep_tonumber_0.lua | line 1788 ref=tostring(-nan) (str:[nan]) cand=tostring(-nan) (str:[-nan]) | EigenScript gap | `nan-sign.eigs` (C): NaN sign is canonicalized before formatting/concatenation. |
 
 ## Front-end bugs fixed in round 3
 

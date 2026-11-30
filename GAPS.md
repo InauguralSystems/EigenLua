@@ -51,7 +51,7 @@ classify a current ledger row.
 | `no-string-identity.eigs` | `true`, `str` | open |
 | `no-tail-calls.eigs` | `{"kind": "limit", "message": "call stack overflow", "line": 13, ...}` | open |
 | `no-weak-refs.eigs` | `[{"x": 1}]` | open |
-| `nul-in-string.eigs` | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | open; explains the seven current D rows |
+| `nul-in-string.eigs` | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | open; explains the seven pre-sweep D rows and sweep_nul_0 (first difference at line 1) |
 | `pipe-read-line.eigs` | for `a\r\nb`: `["a\r\n", 3, "b", 1, null]`; with final newline: `["a\r\n", 3, "b\n", 2, null]` | closed; not a graded first difference |
 | `subscript-nesting.eigs` | `300`, `300` | closed |
 | `task-limit.eigs` | `task_spawn: too many live tasks (max 255)`, `255` | open |
@@ -168,8 +168,8 @@ the progress lines catch a late exit, and the floor catches an early one.
 **Number printing is graded on purpose.** The manual leaves number-to-string formatting to the implementation, but
 every program prints numbers, and a guest that prints them differently from `lua` is useless in practice. Tier D's
 `num_print.lua` therefore pins PUC-Rio's rule: `%.14g`, with `.0` appended to integral floats. It also covers
-`inf`/`-inf`/`-0.0`, `2^53`, `2^63` and `math.pi`. The sign of NaN is NOT graded, since C prints `nan` or `-nan`;
-NaN is checked only through `0/0 ~= 0/0`.
+`inf`/`-inf`/`-0.0`, `2^53`, `2^63` and `math.pi`. Historical rows normalize NaNs through `0/0 ~= 0/0`; the #77 numeric sweep additionally pins the host reference
+NaN spellings and records the remaining sign differences as class C.
 
 Randomness that IS specified is graded exactly. The 5.4 manual specifies xoshiro256**, its seeding, and its float
 and range mapping, so `rng_xoshiro.lua` in Tier D requires the candidate's `math.random` to be bit-exact.
@@ -206,8 +206,9 @@ The Lua 5.4 manual leaves these to the implementation:
 - number formatting, which this repo nevertheless grades against PUC-Rio's `%.14g` on purpose (see Tier S);
 - the sign of NaN.
 
-A Tier D program must not print any of these. It sorts keys, takes `#t` only of sequences, or checks that the result
-IS a valid border and prints that boolean. A divergence that traces to unspecified behavior is fixed in the corpus.
+Outside the #77 numeric sweep's explicit host-format/NaN-sign measurement, a Tier D program avoids these.
+It sorts keys, takes `#t` only of sequences, or checks that the result IS a valid border and prints that boolean.
+The numeric sweep is kept frozen; its runtime sign gap is recorded rather than removed from the oracle.
 
 ### Front-end decision, day one: source positions are output
 
