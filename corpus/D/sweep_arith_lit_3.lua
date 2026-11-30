@@ -20,25 +20,33 @@ local function S(ok, ...)
   return "(" .. concat(t, " ") .. ")"
 end
 -- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
--- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
--- the padding around it, a precision cut of it). So the rows that render a
--- value as text (string.format, tostring, concatenation, table.concat) use
--- shown: when the row's arguments include a NaN (its tag names `nan`), a
--- string result prints as a marker. Numbers (R spells every NaN "float:nan")
--- and error messages stay exact, and every other row uses show.
-local function SN(ok, ...)
+-- class"), and C prints it in a NaN's rendering ("-nan", "+NAN"), where the
+-- sign also moves the padding. So the rows that render a value as text
+-- (string.format, tostring, concatenation, table.concat) use shown, which is
+-- given the argument: when that VALUE is a NaN, each run of spaces and signs
+-- around a "nan" (any case), with the spaces after it, prints as <nan> with
+-- the letters kept. Everything else stays exact: the case, zero padding, a
+-- "(0/0)" from %q, numbers (R spells every NaN "float:nan") and error
+-- messages. A precision on %s cuts the signed text itself ("-n" against
+-- "na"), so that row (cut=true) prints its string as a marker.
+local function nansign(s) return (s:gsub("[ +%-]*([nN][aA][nN]) *", "<%1>")) end
+local function SN(cut, ok, ...)
   if not ok then return "ERR " .. tostring((...)) end
   local n = select("#", ...)
   local t = {}
   for i = 1, n do
     local v = (select(i, ...))
-    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+    if type(v) == "string" then
+      t[i] = cut and "str:<a cut rendering of a NaN>" or ("str:[" .. nansign(v) .. "]")
+    else
+      t[i] = R(v)
+    end
   end
   return "(" .. concat(t, " ") .. ")"
 end
 local function show(tag, ...) print(tag, S(...)) end
-local function shown(tag, ...)
-  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+local function shown(tag, v, cut, ...)
+  if mt(v) == "float" and v ~= v then print(tag, SN(cut, ...)) else print(tag, S(...)) end
 end
 show("L 0 + 3", pcall(function() return 0 + 3 end))
 show("L 0 + 3.0", pcall(function() return 0 + 3.0 end))

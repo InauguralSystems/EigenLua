@@ -222,4 +222,5 @@ sweep_loops_lit_0.lua unspecified-audit: ok
 sweep_loops_lit_1.lua unspecified-audit: ok
 sweep_loops_lit_2.lua unspecified-audit: ok
 sweep_misc_0.lua unspecified-audit: ok
+sweep_intarg_0.lua unspecified-audit: ok
 sweep_nul_0.lua unspecified-audit: ok

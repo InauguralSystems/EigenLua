@@ -1,5 +1,6 @@
 -- surface: number coercion, arithmetic, math library, and endpoint loops
-local function show(tag, ok, ...) if ok then local t = table.pack(...) local s = {} for i = 1, t.n do s[#s+1] = math.type(t[i]) or type(t[i]); s[#s+1] = tostring(t[i]) end print(tag, table.concat(s, ' ')) else print(tag, 'ERR', (...)) end end
+-- A NaN result prints as `nan`: its sign is unspecified (GAPS.md).
+local function show(tag, ok, ...) if ok then local t = table.pack(...) local s = {} for i = 1, t.n do s[#s+1] = math.type(t[i]) or type(t[i]); s[#s+1] = (t[i] ~= t[i]) and 'nan' or tostring(t[i]) end print(tag, table.concat(s, ' ')) else print(tag, 'ERR', (...)) end end
 local function E(tag, src) show(tag, pcall(load('return ' .. src))) end
 local maxi, mini = math.maxinteger, math.mininteger
 E("m1", "math.maxinteger + 1.0")

@@ -20,25 +20,33 @@ local function S(ok, ...)
   return "(" .. concat(t, " ") .. ")"
 end
 -- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
--- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
--- the padding around it, a precision cut of it). So the rows that render a
--- value as text (string.format, tostring, concatenation, table.concat) use
--- shown: when the row's arguments include a NaN (its tag names `nan`), a
--- string result prints as a marker. Numbers (R spells every NaN "float:nan")
--- and error messages stay exact, and every other row uses show.
-local function SN(ok, ...)
+-- class"), and C prints it in a NaN's rendering ("-nan", "+NAN"), where the
+-- sign also moves the padding. So the rows that render a value as text
+-- (string.format, tostring, concatenation, table.concat) use shown, which is
+-- given the argument: when that VALUE is a NaN, each run of spaces and signs
+-- around a "nan" (any case), with the spaces after it, prints as <nan> with
+-- the letters kept. Everything else stays exact: the case, zero padding, a
+-- "(0/0)" from %q, numbers (R spells every NaN "float:nan") and error
+-- messages. A precision on %s cuts the signed text itself ("-n" against
+-- "na"), so that row (cut=true) prints its string as a marker.
+local function nansign(s) return (s:gsub("[ +%-]*([nN][aA][nN]) *", "<%1>")) end
+local function SN(cut, ok, ...)
   if not ok then return "ERR " .. tostring((...)) end
   local n = select("#", ...)
   local t = {}
   for i = 1, n do
     local v = (select(i, ...))
-    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+    if type(v) == "string" then
+      t[i] = cut and "str:<a cut rendering of a NaN>" or ("str:[" .. nansign(v) .. "]")
+    else
+      t[i] = R(v)
+    end
   end
   return "(" .. concat(t, " ") .. ")"
 end
 local function show(tag, ...) print(tag, S(...)) end
-local function shown(tag, ...)
-  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+local function shown(tag, v, cut, ...)
+  if mt(v) == "float" and v ~= v then print(tag, SN(cut, ...)) else print(tag, S(...)) end
 end
 local V = {
   {"0", 0},
@@ -143,9 +151,9 @@ local V = {
 }
 local SP = {"%d", "%5d", "%-5d|", "%+d", "% d", "%05d", "%.3d", "%.0d", "%i", "%x", "%X", "%#x", "%o", "%#o", "%e", "%.3e", "%E", "%10.2e", "%-12.3e|", "%f", "%.0f", "%.1f", "%.20f", "%-12.3f|", "%+f", "%010f", "%#.0f", "%F", "%g", "%.3g", "%10g", "%#g", "%G", "%.17g", "%.0g", "%+.3g", "%a", "%A", "%.3a", "%.0a", "%q", "%s", "%10s", "%.3s", "%u", "%5.2s", "%%", "%99d", "%100d", "%.99f", "%.100f", "%010.3f", "%-010d|", "%+.1e", "%010e", "%010g", "%010a", "%010x", "%#X", "%#o", "%#e", "%#a"}
 for i, sp in ipairs(SP) do if mine(i) then
-  for _, p in ipairs(V) do shown("fmt(" .. sp .. "," .. p[1] .. ")", pcall(fmt, sp, p[2])) end
+  for _, p in ipairs(V) do shown("fmt(" .. sp .. "," .. p[1] .. ")", p[2], sp:find("%.%d+s") ~= nil, pcall(fmt, sp, p[2])) end
 end end
 if CH == 0 then
-for _, p in ipairs(V) do shown("fmt(%d%s," .. p[1] .. ")", pcall(fmt, "%d %s %g", p[2], p[2], p[2])) end
+for _, p in ipairs(V) do shown("fmt(%d%s," .. p[1] .. ")", p[2], false, pcall(fmt, "%d %s %g", p[2], p[2], p[2])) end
 show("fmt(%d)", pcall(fmt, "%d"))
 end

@@ -60,25 +60,33 @@ local function S(ok, ...)
   return "(" .. concat(t, " ") .. ")"
 end
 -- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
--- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
--- the padding around it, a precision cut of it). So the rows that render a
--- value as text (string.format, tostring, concatenation, table.concat) use
--- shown: when the row's arguments include a NaN (its tag names `nan`), a
--- string result prints as a marker. Numbers (R spells every NaN "float:nan")
--- and error messages stay exact, and every other row uses show.
-local function SN(ok, ...)
+-- class"), and C prints it in a NaN's rendering ("-nan", "+NAN"), where the
+-- sign also moves the padding. So the rows that render a value as text
+-- (string.format, tostring, concatenation, table.concat) use shown, which is
+-- given the argument: when that VALUE is a NaN, each run of spaces and signs
+-- around a "nan" (any case), with the spaces after it, prints as <nan> with
+-- the letters kept. Everything else stays exact: the case, zero padding, a
+-- "(0/0)" from %%q, numbers (R spells every NaN "float:nan") and error
+-- messages. A precision on %%s cuts the signed text itself ("-n" against
+-- "na"), so that row (cut=true) prints its string as a marker.
+local function nansign(s) return (s:gsub("[ +%%-]*([nN][aA][nN]) *", "<%%1>")) end
+local function SN(cut, ok, ...)
   if not ok then return "ERR " .. tostring((...)) end
   local n = select("#", ...)
   local t = {}
   for i = 1, n do
     local v = (select(i, ...))
-    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+    if type(v) == "string" then
+      t[i] = cut and "str:<a cut rendering of a NaN>" or ("str:[" .. nansign(v) .. "]")
+    else
+      t[i] = R(v)
+    end
   end
   return "(" .. concat(t, " ") .. ")"
 end
 local function show(tag, ...) print(tag, S(...)) end
-local function shown(tag, ...)
-  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+local function shown(tag, v, cut, ...)
+  if mt(v) == "float" and v ~= v then print(tag, SN(cut, ...)) else print(tag, S(...)) end
 end
 '''
 
@@ -201,9 +209,9 @@ for _, b in ipairs({BS[1], BS[3], BS[4], BS[14]}) do
 end
 show("tonumber()", pcall(tonumber))
 for _, p in ipairs(V) do
-  shown("tostring(" .. p[1] .. ")", pcall(tostring, p[2]))
-  shown("concat(" .. p[1] .. ")", pcall(function(v) return v .. "|" end, p[2]))
-  shown("concat2(" .. p[1] .. ")", pcall(function(v) return "|" .. v end, p[2]))
+  shown("tostring(" .. p[1] .. ")", p[2], false, pcall(tostring, p[2]))
+  shown("concat(" .. p[1] .. ")", p[2], false, pcall(function(v) return v .. "|" end, p[2]))
+  shown("concat2(" .. p[1] .. ")", p[2], false, pcall(function(v) return "|" .. v end, p[2]))
   show("tointeger(" .. p[1] .. ")", pcall(math.tointeger, p[2]))
 end''')
     return out
@@ -220,10 +228,10 @@ def fam_format():
     out = [vtable("V", V_all())]
     out.append("local SP = {%s}" % ", ".join(lua_str(s) for s in SPECS))
     out.append('''for i, sp in ipairs(SP) do if mine(i) then
-  for _, p in ipairs(V) do shown("fmt(" .. sp .. "," .. p[1] .. ")", pcall(fmt, sp, p[2])) end
+  for _, p in ipairs(V) do shown("fmt(" .. sp .. "," .. p[1] .. ")", p[2], sp:find("%.%d+s") ~= nil, pcall(fmt, sp, p[2])) end
 end end
 if CH == 0 then
-for _, p in ipairs(V) do shown("fmt(%d%s," .. p[1] .. ")", pcall(fmt, "%d %s %g", p[2], p[2], p[2])) end
+for _, p in ipairs(V) do shown("fmt(%d%s," .. p[1] .. ")", p[2], false, pcall(fmt, "%d %s %g", p[2], p[2], p[2])) end
 show("fmt(%d)", pcall(fmt, "%d"))
 end''')
     return out
@@ -365,7 +373,9 @@ def pack_rows(clean):
         for lab, _ in V_bin():
             if f in PACK_INT:
                 if pack_clean(f, lab) == clean: rows.append((f, lab))
-            elif not clean:
+            elif not clean and lab not in ("nan", "-nan"):
+                # a NaN's packed bytes carry its sign, which is unspecified;
+                # whether the pack succeeds is in the packok rows
                 rows.append((f, lab))
     out.append("local PR = {%s}" % ", ".join("{%s, %s}" % (lua_str(f), lua_str(l)) for f, l in rows))
     ubs = [i for i in range(1, len(UNPACK_BYTES) + 1) if (i in NULFREE_UB) == clean]
@@ -426,6 +436,59 @@ end end''')
     return out
 
 
+INT_ARGS = [("2", "2"), ("2.0", "2.0"), ('s"2"', '"2"'), ('s"2.0"', '"2.0"'), ('s"0x2"', '"0x2"'),
+            ("2.5", "2.5"), ("-1.0", "-1.0"), ("-0.0", "(-0.0)"), ("1e300", "1e300"), ("nan", "(0/0)"),
+            ('s"abc"', '"abc"'), ("nil", "nil")]
+# Every integer parameter of the library (luaL_checkinteger / luaL_optinteger
+# in lstrlib.c, lutf8lib.c, ltablib.c, lbaselib.c): each call prints every
+# result with its kind, so a position or count that comes back as a float
+# (an integral float argument passed through) is a difference.
+INT_CALLS = [
+    ("string.find(s,p,{})", 'string.find("abab", "b", @)'),
+    ("string.find(plain,{})", 'string.find("abab", "b", @, true)'),
+    ("string.match((),{})", 'string.match("abab", "()b", @)'),
+    ("string.gmatch((),{})", '(function(a) local o = {} for q in string.gmatch("abab", "()b", a) do o[#o + 1] = q end return table.unpack(o) end)(@)'),
+    ("string.byte(s,{})", 'string.byte("abcd", @)'),
+    ("string.byte(s,1,{})", 'string.byte("abcd", 1, @)'),
+    ("string.sub(s,{})", 'string.sub("abcd", @)'),
+    ("string.sub(s,1,{})", 'string.sub("abcd", 1, @)'),
+    ("string.rep(s,{})", 'string.rep("ab", @)'),
+    ("string.rep(s,{},sep)", 'string.rep("ab", @, ",")'),
+    ("string.char({}+63)", 'string.char((@) + 63)'),
+    ("string.format(%d,{})", 'string.format("%d", @)'),
+    ("string.format(%5.{}f)", 'string.format("%5." .. tostring(@) .. "f", 1)'),
+    ("string.unpack(i1,s,{})", 'string.unpack("i1", "abcd", @)'),
+    ("utf8.char({}+63)", 'utf8.char((@) + 63)'),
+    ("utf8.codepoint(s,{})", 'utf8.codepoint("abcd", @)'),
+    ("utf8.codepoint(s,1,{})", 'utf8.codepoint("abcd", 1, @)'),
+    ("utf8.offset(s,1,{})", 'utf8.offset("abcd", 1, @)'),
+    ("utf8.offset(s,{})", 'utf8.offset("abcd", @)'),
+    ("utf8.len(s,{})", 'utf8.len("abcd", @)'),
+    ("utf8.codes", '(function(a) local o = {} for q, c in utf8.codes(string.rep("a", 3)) do o[#o + 1] = q end return table.unpack(o) end)(@)'),
+    ("select(@,...)", 'select(@, "a", "b", "c")'),
+    ("table.insert(t,{},x)", '(function(a) local u = {1, 2, 3} table.insert(u, a, 9) return u[1], u[2], u[3], u[4] end)(@)'),
+    ("table.remove(t,{})", '(function(a) local u = {1, 2, 3} local r = table.remove(u, a) return r, #u end)(@)'),
+    ("table.concat(t,s,{})", 'table.concat({1, 2, 3}, ",", @)'),
+    ("table.unpack(t,{})", 'table.unpack({1, 2, 3}, @)'),
+    ("table.move(t,1,{},1,u)", '(function(a) local u = table.move({1, 2, 3}, 1, a, 1, {}) return #u end)(@)'),
+    ("math.random(1,{})", '(function(a) math.randomseed(7) return math.random(1, a) end)(@)'),
+    ("math.tointeger(@)", 'math.tointeger(@)'),
+    ("t[{}]", '(function(a) local u = {"x", "y"} return u[a] end)(@)'),
+]
+
+
+def fam_intarg():
+    out = [vtable("IA", INT_ARGS)]
+    out.append("local IC = {")
+    for lab, call in INT_CALLS:
+        out.append("  {%s, function(a) return %s end}," % (lua_str(lab), call.replace("@", "a")))
+    out.append("}")
+    out.append('''for _, c in ipairs(IC) do
+  for _, p in ipairs(IA) do show(c[1] .. " a=" .. p[1], pcall(c[2], p[2])) end
+end''')
+    return out
+
+
 def fam_loops():
     out = [vtable("LV", LOOP_VALS), vtable("LS", LOOP_STEPS)]
     out.append('''local function run(a, b, c)
@@ -481,8 +544,8 @@ def fam_misc():
   show("sub(hello,1," .. p[1] .. ")", pcall(string.sub, "hello", 1, p[2]))
   show("select(" .. p[1] .. ")", pcall(function(v) return select(v, "a", "b", "c") end, p[2]))
   show("tbl.insert(" .. p[1] .. ")", pcall(function(v) local t = {1, 2, 3}; table.insert(t, v, 9); return t[1], t[2], t[3], t[4] end, p[2]))
-  shown("concatsep(" .. p[1] .. ")", pcall(table.concat, {1, 2.5, "x"}, p[2]))
-  shown("concat(" .. p[1] .. ")", pcall(table.concat, {p[2]}))
+  shown("concatsep(" .. p[1] .. ")", p[2], false, pcall(table.concat, {1, 2.5, "x"}, p[2]))
+  shown("concat(" .. p[1] .. ")", p[2], false, pcall(table.concat, {p[2]}))
   show("key(" .. p[1] .. ")", pcall(function(v) local t = {}; t[v] = 1; local k = next(t); return k, t[v] end, p[2]))
   show("find(" .. p[1] .. ")", pcall(string.find, "a1b2.5c", p[2]))
   show("rawlen/rawequal(" .. p[1] .. ")", pcall(rawequal, p[2], 1))
@@ -501,7 +564,7 @@ end''')
 # at run time through mine(i).
 FAMILIES = [("math", fam_math, 5, False), ("tonumber", fam_tonumber, 1, False), ("format", fam_format, 5, False),
             ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("arith_vl", fam_arith_vl, 4, False), ("pack", fam_pack, 1, False),
-            ("loops", fam_loops, 5, False), ("loops_lit", fam_loops_lit, 3, True), ("misc", fam_misc, 1, False),
+            ("loops", fam_loops, 5, False), ("loops_lit", fam_loops_lit, 3, True), ("misc", fam_misc, 1, False), ("intarg", fam_intarg, 1, False),
             ("nul", fam_nul, 1, False)]
 
 
@@ -518,6 +581,8 @@ NUMBER_ENTRIES = {"math.abs", "math.ceil", "math.floor", "math.sqrt", "math.sin"
                   "math.modf", "math.tointeger", "math.type", "math.fmod", "math.max", "math.min", "math.ult",
                   "tonumber", "tostring", "string.format", "string.pack", "string.unpack", "string.packsize",
                   "string.rep", "string.char", "string.byte", "string.sub", "utf8.char",
+                  "string.find", "string.match", "string.gmatch", "utf8.codepoint", "utf8.offset", "utf8.len",
+                  "table.remove", "table.move",
                   "select", "table.insert", "table.concat"}
 # Number functions deliberately outside the sweep, with the reason.
 EXCLUDED = {"math.random": "output depends on the seed; covered by rng_xoshiro.lua",

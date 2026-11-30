@@ -2,7 +2,8 @@
 local function show(label, f, ...)
   local r = table.pack(pcall(f, ...))
   io.write(label)
-  for i = 1, r.n do io.write("\t", tostring(r[i])) end
+  -- a NaN prints as `nan`: its sign is unspecified (GAPS.md)
+  for i = 1, r.n do io.write("\t", r[i] ~= r[i] and "nan" or tostring(r[i])) end
   io.write("\n")
 end
 
