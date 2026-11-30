@@ -18,7 +18,7 @@ Every ledger entry is exactly one of:
 `gaps/log-base.eigs` records class E: the pinned VM exposes natural `log`,
 and its stdlib `log2`/`log10` use a ratio plus an exact-power correction.
 They do not provide the host libm calls used by `lmathlib.c math_log`.
-The three-line probe returns `log2(3)` bits 4609816855700290921 instead of
+The probe, the ratio EigenLua computes, returns `log2(3)` bits 4609816855700290921 instead of
 Lua's 4609816855700290920; the five class E lines remain unrepaired here.
 
 `gaps/nonfinite-bytes.eigs` records class I-pack: `str_pack` Kdouble copies
