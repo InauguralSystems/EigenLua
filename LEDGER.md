@@ -3,7 +3,7 @@
 Every row of `tools/grade.sh --candidate bin/eigenlua --tier all` that is not PASS/MATCH, classified. The detailed
 failure tables below preserve historical measurements; the number-layer measurement below uses EigenScript v0.48.0.
 
-- **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-3`. Older measurements below are explicitly historical.
+- **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-1`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
 - **Current grade (commit `987174e85df231c6b0717e7ff71ee6b0ec843801`, measured 2026-11-19):**
   `SUMMARY S=3/23 D=165/172 fail=15 diverge=7 hang=1 crash=0 unsupported=4 examined=195 assert=trusted`.

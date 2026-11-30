@@ -17,7 +17,7 @@ The current number-layer runtime gap is `gaps/nan-sign.eigs` (canonical scalar N
 
 ### Probe census on the pinned runtime
 
-Measured on EigenScript v0.48.0 at `phase2-consumers-3` on 2026-11-19.
+Measured on EigenScript v0.48.0 at `phase2-consumers-1` on 2026-11-19.
 The command was `for f in gaps/*.eigs; do timeout 30 eigenscript "$f"; done`;
 diagnostic locations below omit the repeated source excerpt and stack frame.
 An entry marked **closed** is retained as history and must not be used to
