@@ -433,7 +433,7 @@ define lr_hexd(ds, e) as:
         k is k - 1
         e is e + 4
     if k == 0:
-        return 0
+        return 0.0
     # the significand's bits, most significant first, from its first 1
     local bits is []
     local i is 0
@@ -452,10 +452,10 @@ define lr_hexd(ds, e) as:
     if p > 53:
         p is 53
     if p < 0:
-        return 0
+        return 0.0
     if p > b:
         p is b
-    local m is 0
+    local m is 0.0
     i is 0
     loop while i < p:
         m is m * 2 + bits[i]
@@ -1770,8 +1770,8 @@ define lr_ari_forstep(i, step, integer_mode) as:
     return i + step
 
 define lr_forprep(a, b, c, site) as:
-    # lvm.c uses the integer loop only when initial value and step convert
-    # to integer-kind values; an integral float still selects a float loop.
+    # lvm.c uses the integer loop when the initial value and step have integer
+    # kind; it converts an integral float limit to an integer bound.
     if type of a == "num" and type of c == "num" and lr_isintegerkind of (a) and lr_isintegerkind of (c):
         if c == 0:
             lr_rterr of [site, "'for' step is zero"]
@@ -1803,9 +1803,11 @@ define lr_forprep(a, b, c, site) as:
             magstep is i64_wrapping_sub of [0, c]
             span is i64_wrapping_sub of [a, lim]
         return [a, 0, c, 1, u64_div of [span, magstep], true, true]
-    local fl is lr_fornum of [b, "limit", site]
-    local fs is lr_fornum of [c, "step", site]
-    local fi is lr_fornum of [a, "initial value", site]
+    # Conversion to the floating loop representation is observable through
+    # math.type, including for controls supplied as numeric strings.
+    local fl is (lr_fornum of [b, "limit", site]) * 1.0
+    local fs is (lr_fornum of [c, "step", site]) * 1.0
+    local fi is (lr_fornum of [a, "initial value", site]) * 1.0
     if fs == 0:
         lr_rterr of [site, "'for' step is zero"]
     if fs > 0:
@@ -2443,8 +2445,10 @@ define lr_t_unpack(A) as:
     if i > j:
         return []
     # ltablib.c tunpack uses luaL_checkstack with LUAI_MAXSTACK (1,000,000).
-    # At this protected library-call depth, 999,982 result slots are available.
-    local maxresults is 999982
+    # Every active Lua call consumes a slot in the reference VM. Preserve the
+    # measured direct protected-call allowance while making nested Lua calls
+    # consume it instead of sharing a context-free global cap.
+    local maxresults is 999985 - len of lr_stk
     local huge is false
     if i >= 0:
         if j >= maxresults:

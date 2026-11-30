@@ -5,8 +5,8 @@ failure tables below preserve historical measurements; the number-layer measurem
 
 - **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-1`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
-- **Current grade (commit `987174e85df231c6b0717e7ff71ee6b0ec843801`, measured 2026-11-19):**
-  `SUMMARY S=3/23 D=165/172 fail=15 diverge=7 hang=1 crash=0 unsupported=4 examined=195 assert=trusted`.
+- **Current grade (runtime-next round 2, measured 2026-11-30):**
+  `SUMMARY S=3/23 D=171/178 fail=15 diverge=7 hang=1 crash=0 unsupported=4 examined=201 assert=trusted`.
 - **Grader verdict, round 15 (Tier D, measured 2026-10-28):**
   `SUMMARY S=0/0 D=145/157 fail=0 diverge=12 hang=0 crash=0 unsupported=0 examined=157 assert=n/a`.
 - **Grader verdict, round 15 (Tier S, measured 2026-10-28):**
@@ -69,8 +69,8 @@ the fourteen-row measurement was `TOTAL differ=105 incomplete=0`.  Per row:
 
 These historical differences were repaired or removed from the measured output in review 3. The former `float-sign` entry was a false gap: v0.48.0 documents `f64_bits`, and multiplication by `-1.0` constructs negative zero while its bits expose the sign.
 
-On commit `987174e85df231c6b0717e7ff71ee6b0ec843801`, measured 2026-11-19,
-the Tier D grade is `D=165/172`.  Its seven divergence rows are exactly the
+On runtime-next round 2, measured 2026-11-30,
+the Tier D grade is `D=171/178`.  Its seven divergence rows are exactly the
 seven rows in the Tier D table below; `nil_number.lua` and `ops_matrix.lua`
 both MATCH.
 
@@ -93,7 +93,7 @@ A row's class is the class of its **first failure**. Its first ten failures were
 | out of scope | 7 | 7 | 0 |
 | front-end bug (open) | 1 | 1 | 0 |
 | unspecified | 0 | 0 | 0 |
-| PASS / MATCH | 169 | 3 | 166 |
+| PASS / MATCH | 174 | 3 | 171 |
 
 **Scope of the "front-end bug (open)" row: graded rows only.** Its one row is
 `sort.lua`; the count says nothing about code the corpus does not reach, and

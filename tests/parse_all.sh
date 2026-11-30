@@ -4,7 +4,8 @@
 # src/compile.eigs --parse-only. A file passes when it parses (exit 0). A file
 # that fails must print a located message ("<file>:<line>:" or
 # EIGENLUA-UNSUPPORTED ... at <file>:<line>) or it is reported as UNLOCATED.
-# The population is derived from the files on disk and the manifest, and
+# The expected population is derived from the manifests, and the files on
+# disk must match it exactly. The graded S population is also manifest-based.
 # examined == the derived population > 0 is asserted. Prints parsed=<k>/<n>;
 # exit 0 iff k == n.
 set -u
@@ -14,12 +15,17 @@ ES=${EIGENSCRIPT:-$ROOT/.tmp/eigenscript-linux-x86_64}
 files=()
 for f in "$ROOT"/corpus/D/*.lua; do files+=("$f"); done
 nd=${#files[@]}
+want_d=$(awk '$1 ~ /\.lua$/ { n++ } END { print n + 0 }' "$ROOT/corpus/D.manifest")
 while read -r status name _; do
   [[ $status == include || $status == count-unspecified ]] || continue
   files+=("$ROOT/corpus/lua-tests/$name")
 done <"$ROOT/corpus/S.manifest"
 ns=$(( ${#files[@]} - nd ))
-[[ $nd -gt 0 && $ns -gt 0 ]] || { echo "HARNESS: empty population D=$nd S=$ns"; exit 2; }
+want_s=$(awk '$1 == "include" || $1 == "count-unspecified" { n++ } END { print n + 0 }' "$ROOT/corpus/S.manifest")
+[[ $nd -eq $want_d && $ns -eq $want_s && $nd -gt 0 && $ns -gt 0 ]] || {
+  echo "HARNESS: population D=$nd S=$ns, manifests require D=$want_d S=$want_s"
+  exit 2
+}
 k=0 n=0
 for f in "${files[@]}"; do
   n=$((n + 1))

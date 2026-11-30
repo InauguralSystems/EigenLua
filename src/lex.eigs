@@ -284,7 +284,7 @@ define lex_hexd(ds, e) as:
         k is k - 1
         e is e + 4
     if k == 0:
-        return 0
+        return 0.0
     # the significand's bits, most significant first, from its first 1
     local bits is []
     local i is 0
@@ -303,10 +303,13 @@ define lex_hexd(ds, e) as:
     if p > 53:
         p is 53
     if p < 0:
-        return 0
+        return 0.0
     if p > b:
         p is b
-    local m is 0
+    # This routine is used only for a spelling containing `.` or `p`.
+    # Seed the accumulator as a float so an exactly integral result keeps
+    # the numeral's Lua float subtype even when no scaling is necessary.
+    local m is 0.0
     i is 0
     loop while i < p:
         m is m * 2 + bits[i]

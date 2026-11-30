@@ -174,3 +174,8 @@ review2_kinds.lua unspecified-audit: ok
 number_review_nul_pack.lua unspecified-audit: ok
 
 number_runtime_review4.lua unspecified-audit: ok
+hex_float_kind.lua unspecified-audit: ok
+for_float_controls.lua unspecified-audit: ok
+format_nonfinite_zero.lua unspecified-audit: ok
+unpack_limit_depth0.lua unspecified-audit: ok
+unpack_limit_depth20.lua unspecified-audit: ok
