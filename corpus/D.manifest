@@ -208,6 +208,10 @@ sweep_arith_lit_6.lua unspecified-audit: ok
 sweep_arith_lit_7.lua unspecified-audit: ok
 sweep_arith_lit_8.lua unspecified-audit: ok
 sweep_arith_lit_9.lua unspecified-audit: ok
+sweep_arith_vl_0.lua unspecified-audit: ok
+sweep_arith_vl_1.lua unspecified-audit: ok
+sweep_arith_vl_2.lua unspecified-audit: ok
+sweep_arith_vl_3.lua unspecified-audit: ok
 sweep_pack_0.lua unspecified-audit: ok
 sweep_loops_0.lua unspecified-audit: ok
 sweep_loops_1.lua unspecified-audit: ok

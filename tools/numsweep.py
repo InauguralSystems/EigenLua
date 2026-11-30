@@ -23,15 +23,16 @@ reference library with no sweep row fails the generator (exit 1).
 
 Each family is split into chunks (sweep_<family>_<k>.lua, a round-robin
 slice of its outer loop) so that one file runs in a few seconds on the
-candidate: tools/grade.sh gives a tier D row 20 times the reference's time,
-at least 10 s.
+candidate: tools/grade.sh gives a tier D row 20 times the reference's time
+rounded up to whole seconds, so at least 20 s.
 
 Not swept: the table.unpack result limit. The reference's limit is
 LUAI_MAXSTACK less the stack slots of the live frames, and a frame's slots are
 the register count luac allocates for its function, so the limit moves with
-every caller's locals and temporaries (999949 at the top of a sweep file,
-999982 in a two-line file). It is matched only by reproducing luac's register
-allocation; LEDGER.md records it as a divergence class.
+every caller's locals and temporaries: 999987 for a two-line main chunk, one
+less for each local added before the call (999982 with five), 999949 at the
+top of a sweep file. It is matched only by reproducing luac's register
+allocation.
 """
 import os, re, sys
 
@@ -286,7 +287,7 @@ PACK_ERR = ["0.5", "-1.5", "2.0^63", "inf", "-inf", "nan", 's"1.5"', 's"92233720
 PACK_NEG = ["-1", "-2", "-3", "-3.0", 's"-2"']
 PACK_MAX = ["maxint", 's"0x7fffffffffffffff"']
 WIDE = ("i9", "i16", "I9", "I16")
-NULFREE_UB = range(13, len(UNPACK_BYTES) + 1)
+NULFREE_UB = [2, 5, 9] + list(range(13, len(UNPACK_BYTES) + 1))
 
 
 def pack_clean(f, label):
@@ -315,6 +316,15 @@ for _, f in ipairs(PF) do
   for _, i in ipairs(UBI) do show("unpack(" .. f .. ",UB" .. i .. ")", pcall(string.unpack, f, UB[i])) end
 end'''
 PACK_CLEAN_TAIL = r'''for _, f in ipairs(PF) do show("packsize(" .. f .. ")", pcall(string.packsize, f)) end
+-- Whether each pack succeeds, without its bytes (NUL-safe): a correct result
+-- may hold a NUL byte, which no EigenScript string can, so only success or the
+-- error text is compared here; the bytes are in sweep_nul_0.lua.
+for _, f in ipairs(PF) do
+  for _, p in ipairs(B) do
+    local ok, e = pcall(string.pack, f, p[2])
+    print("packok(" .. f .. "," .. p[1] .. ")", ok and "ok" or ("ERR " .. tostring(e)))
+  end
+end
 for _, p in ipairs(B) do
   show("unpack(i4,s,pos=" .. p[1] .. ")", pcall(string.unpack, "i4", UB[9], p[2]))
 end'''
@@ -368,6 +378,32 @@ LOOP_VALS = [("0", "0"), ("1", "1"), ("-1", "-1"), ("3", "3"), ("maxint", "math.
 LOOP_STEPS = [("1", "1"), ("-1", "-1"), ("2", "2"), ("0", "0"), ("0.5", "0.5"), ("-0.5", "-0.5"),
               ("maxint", "math.maxinteger"), ("minint", "math.mininteger"), ("0.0", "0.0"), ("inf", "math.huge"),
               ("nan", "(0/0)"), ('s"1"', '"1"'), ("2^62", "4611686018427387904"), ("1e300", "1e300")]
+
+
+VL_LITS = [("0", "0"), ("1", "1"), ("-1", "-1"), ("3", "3"), ("maxint", "9223372036854775807"),
+           ("minint", "math.mininteger"), ("0.0", "0.0"), ("-0.0", "-0.0"), ("0.5", "0.5"), ("s3", '"3"')]
+
+
+def fam_arith_vl():
+    # One operand a run-time value, the other a source literal, on each side:
+    # luac compiles `x - <integer constant>` as an add of the negated
+    # immediate (lcode.c finishbinexpneg), and compares against immediates
+    # (EQI, LTI, ...), so these are separate code paths from both-variable
+    # and both-literal expressions.
+    out = [vtable("B", V_bin())]
+    out.append("local OPV = {")
+    for op in OPS:
+        for lab, lit in VL_LITS:
+            out.append("  {%s, function(a) return a %s %s end, %s, function(a) return %s %s a end},"
+                       % (lua_str(op + " " + lab), op, lit, lua_str(lab + " " + op), lit, op))
+    out.append("}")
+    out.append('''for i, o in ipairs(OPV) do if mine(i) then
+  for _, a in ipairs(B) do
+    show(a[1] .. " " .. o[1], pcall(o[2], a[2]))
+    show(o[3] .. " " .. a[1], pcall(o[4], a[2]))
+  end
+end end''')
+    return out
 
 
 def fam_loops():
@@ -444,7 +480,7 @@ end''')
 # independent statements, sliced in Python; the others slice their outer loop
 # at run time through mine(i).
 FAMILIES = [("math", fam_math, 5, False), ("tonumber", fam_tonumber, 1, False), ("format", fam_format, 5, False),
-            ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("pack", fam_pack, 1, False),
+            ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("arith_vl", fam_arith_vl, 4, False), ("pack", fam_pack, 1, False),
             ("loops", fam_loops, 5, False), ("loops_lit", fam_loops_lit, 3, True), ("misc", fam_misc, 1, False),
             ("nul", fam_nul, 1, False)]
 
