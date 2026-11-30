@@ -4,3 +4,4 @@
 - Class D: use forlimit clipping and distinct forprep/floatforloop entry predicates for numeric loops with NaN.
 - Class F: wrap string-coerced integer unary negation as intarith(LUA_OPUNM) does, including mininteger.
 - Class G: use packint-style shifts/masks for integer words and convert to float before Kfloat magnitude handling.
+- Class H: sign-extend only Kint in packint; zero-fill oversized unsigned integers and string lengths.

@@ -116,7 +116,7 @@ define lr_pk_details(h, total, fmt, i, fname) as:
     return [kind, size, ntoalign, i]
 
 # The size bytes of integral n (two's complement), in the header's order.
-define lr_pk_intbytes(n, size, little) as:
+define lr_pk_intbytes(n, size, little, signed) as:
     local w is lr_u64 of (n)
     local hi is w[0]
     local lo is w[1]
@@ -126,7 +126,8 @@ define lr_pk_intbytes(n, size, little) as:
             append of [le, bit_and of [floor of (lo / (pow of [2, 8 * k])), 255]]
         elif k < 8:
             append of [le, bit_and of [floor of (hi / (pow of [2, 8 * (k - 4)])), 255]]
-        elif n < 0:
+        elif signed and n < 0:
+            # packint sign-extends Kint only; Kuint and lengths zero-fill.
             append of [le, 255]
         else:
             append of [le, 0]
@@ -231,14 +232,14 @@ define lr_s_pack(A0) as:
                 local lim is pow of [2, size * 8 - 1]
                 if not (0 - lim <= n and n < lim):
                     lr_argerr of [arg + 1, "pack", "integer overflow"]
-            for b in lr_pk_intbytes of [n, size, h.little]:
+            for b in lr_pk_intbytes of [n, size, h.little, true]:
                 append of [out, b]
         elif kind == "uint":
             local n2 is lr_checkint of [A, arg, "pack"]
             if size < 8:
                 if n2 < 0 or n2 >= pow of [2, size * 8]:
                     lr_argerr of [arg + 1, "pack", "unsigned overflow"]
-            for b in lr_pk_intbytes of [n2, size, h.little]:
+            for b in lr_pk_intbytes of [n2, size, h.little, false]:
                 append of [out, b]
         elif kind == "float":
             local fb is lr_pk_f32bits of (lr_checknum of [A, arg, "pack"])
@@ -263,7 +264,7 @@ define lr_s_pack(A0) as:
             local s2 is lr_checkstr of [A, arg, "pack"]
             if size < 8 and len of s2 >= pow of [2, size * 8]:
                 lr_argerr of [arg + 1, "pack", "string length does not fit in given size"]
-            for b in lr_pk_intbytes of [len of s2, size, h.little]:
+            for b in lr_pk_intbytes of [len of s2, size, h.little, false]:
                 append of [out, b]
             for b in lr_bytes of (s2):
                 append of [out, b]
