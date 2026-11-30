@@ -13,7 +13,7 @@ Every ledger entry is exactly one of:
 
 ## Gaps standing on EigenScript v0.48.0
 
-The current number-layer runtime gap is `gaps/nan-sign.eigs` (canonical scalar NaNs lose source sign, but no graded line is charged to it). `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
+The number sweep charges class C to `gaps/nan-sign.eigs`: scalar arithmetic, negation, and `f64_from_bits` all canonicalize NaNs, so the sign printed by Lua cannot survive the direct value mapping. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
 
 ### Probe census on the pinned runtime
 
@@ -30,7 +30,7 @@ classify a current ledger row.
 | `handler-after-overflow.eigs` | `[true, 0, true, 4094]` | open |
 | `int64-for-count.eigs` | `false`, then integer overflow at line 14 | closed history |
 | `list-literal-cap.eigs` | `1024`, parser diagnostics, `eval: parse error in code string` | open |
-| `nan-sign.eigs` | `[9221120237041090560, 9221120237041090560]` | open; no graded first difference |
+| `nan-sign.eigs` | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3` | open; sweep class C, 42 differing lines |
 | `nesting-limits.eigs` | indentation diagnostics, parse failure, then compile-nesting failure | open |
 | `no-errno.eigs` | located `No such file or directory` error at line 15 | closed |
 | `no-float-subtype.eigs` | `1`, `1.0`, `3.0`, `9007199254740992.0`, `false` | closed history |

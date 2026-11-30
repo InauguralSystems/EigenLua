@@ -142,6 +142,7 @@ output is the same (vm-op-cost's timings vary).
 | `int64-for-count.eigs` | **Closed in v0.48.0.** | `false`, then `integer overflow in +` at line 14 | None. |
 | `no-float-subtype.eigs` | **Closed in v0.48.0.** | `1` / `1.0` / `3.0` / `9007199254740992.0` / `false` | None. |
 | `no-nonfinite.eigs` | **Closed in v0.48.0.** | `inf` / `inf` | None. |
+| `nan-sign.eigs` | Scalar NaNs lose their IEEE sign (class C). | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3`; three-line arithmetic/negation/constructor probe. | D: sweep_format_0 through sweep_format_4, sweep_misc_0, sweep_tonumber_0 (42 differing lines). |
 | `nul-in-string.eigs` | Strings are NUL-terminated. | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | D: number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |
 | `call-depth.eigs` | 4093 VM frames, against Lua's 200000 levels; a Lua call costs three frames, so a program overflows at 1362 Lua levels (round 3 said about 5000 frames and two per call). | `{"kind": "limit", "message": "call stack overflow", "line": 18}` | S: calls (111), errors (553). |
 | `no-tail-calls.eigs` | No proper tail calls. | `{"kind": "limit", "message": "call stack overflow", "line": 13}` | S: calls (119, 122, 176). |
