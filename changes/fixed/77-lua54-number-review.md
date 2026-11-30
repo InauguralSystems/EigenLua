@@ -1,4 +1,4 @@
-- Fix numeric-loop kinds, hexadecimal-float kinds, non-finite formatting, deep unpack limits, and number-library edge semantics found in review (#77).
+- Fix numeric-loop kinds, hexadecimal-float kinds, non-finite formatting, and number-library edge semantics found in review (#77).
 - Class A: convert numeric strings to floats before math-library subtype selection, following luaV_tonumber_ and math_abs/floor/ceil/fmod/modf.
 - Class B: retain floating zero signs in l_str2d/luaO_str2num conversion and string unary arithmetic.
 - Class D: use forlimit clipping and distinct forprep/floatforloop entry predicates for numeric loops with NaN.
@@ -7,4 +7,6 @@
 - Class H: sign-extend only Kint in packint; zero-fill oversized unsigned integers and string lengths.
 - Class I (unpack): decode float32 exponent 255 as infinity or NaN, following str_unpack Kfloat.
 - Class J: emit addition of the negated small integer constant for subtraction, retaining __sub fallback operands as finishbinexpneg does.
-- Class K: convert integral unpack positions to integer kind before posrelatI and next-position arithmetic, following str_unpack.
+- Class K: every integer argument reaches its library function as an integer, as luaL_checkinteger returns one, so string.find, string.match, string.gmatch, utf8.offset and string.unpack give integer positions for an integral float argument.
+- Class I (pack): string.pack d and n encode infinities and NaNs, through f64_bits, as str_pack Kdouble copies any double.
+- table.unpack's result limit is unspecified (LEDGER.md); its two rows now test counts away from the boundary.

@@ -19,13 +19,7 @@ Every ledger entry is exactly one of:
 and its stdlib `log2`/`log10` use a ratio plus an exact-power correction.
 They do not provide the host libm calls used by `lmathlib.c math_log`.
 The probe, the ratio EigenLua computes, returns `log2(3)` bits 4609816855700290921 instead of
-Lua's 4609816855700290920; the five class E lines remain unrepaired here.
-
-`gaps/nonfinite-bytes.eigs` records class I-pack: `str_pack` Kdouble copies
-any double, while the pinned `f64_to_bytes` rejects infinity and NaN.
-The three-line probe prints `inf` and raises `expected a finite number`.
-The separate float32 decoder defect is repaired in EigenLua; this encoding
-refusal remains for both `d` and `n` (12 sweep lines, six in the NUL row).
+Lua's 4609816855700290920 (EigenScript#2624); the five class E lines remain unrepaired here.
 
 ### Probe census on the pinned runtime
 

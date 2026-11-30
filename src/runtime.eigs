@@ -1892,7 +1892,10 @@ define lr_checkint(A, i, fname) as:
     local x is lr_checknum of [A, i, fname]
     if not (lr_isfinite of (x)) or x != floor of x or x < -9223372036854775808 or x >= 9223372036854775808:
         lr_argerr of [i + 1, fname, "number has no integer representation"]
-    return x
+    # luaL_checkinteger returns a lua_Integer: an integral float or numeric
+    # string argument reaches every caller as an integer (string.find's init,
+    # utf8.offset's i, ...), so positions it computes have integer kind.
+    return floor of x
 
 define lr_optint(A, i, fname, d) as:
     if lr_arg of [A, i] == null:

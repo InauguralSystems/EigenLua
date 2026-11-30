@@ -140,6 +140,18 @@ define lr_pk_intbytes(n, size, little, signed) as:
         j is j - 1
     return be
 
+# str_pack Kdouble copies the double's eight bytes, infinities and NaNs too.
+# f64_bits gives them as a signed 64-bit integer (f64_to_bytes refuses a
+# non-finite value); these are its bytes, most significant first.
+define lr_pk_f64bytes(x) as:
+    local bits is f64_bits of (x * 1.0)
+    local be is []
+    local k is 0
+    loop while k < 8:
+        append of [be, bit_and of [bit_shr of [bits, 56 - 8 * k], 255]]
+        k is k + 1
+    return be
+
 # The IEEE single-precision bits of x, rounded to nearest even.
 define lr_pk_f32bits(x) as:
     local sign is 0
@@ -252,7 +264,7 @@ define lr_s_pack(A0) as:
             for b in lr_pk_order of [be, h.little]:
                 append of [out, b]
         elif kind == "double":
-            local db is f64_to_bytes of (lr_checknum of [A, arg, "pack"])
+            local db is lr_pk_f64bytes of (lr_checknum of [A, arg, "pack"])
             for b in lr_pk_order of [db, h.little]:
                 append of [out, b]
         elif kind == "char":
