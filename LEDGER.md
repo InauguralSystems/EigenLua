@@ -142,6 +142,7 @@ output is the same (vm-op-cost's timings vary).
 | `int64-for-count.eigs` | **Closed in v0.48.0.** | `false`, then `integer overflow in +` at line 14 | None. |
 | `no-float-subtype.eigs` | **Closed in v0.48.0.** | `1` / `1.0` / `3.0` / `9007199254740992.0` / `false` | None. |
 | `no-nonfinite.eigs` | **Closed in v0.48.0.** | `inf` / `inf` | None. |
+| `nonfinite-bytes.eigs` | f64_to_bytes refuses infinity/NaN (class I-pack). | `inf`, then `f64_to_bytes: expected a finite number` at line 7 on `phase2-consumers-3`. | D: sweep_pack_0 (six packok status lines), sweep_nul_0 (six pack-byte lines); 12 differences. |
 | `log-base.eigs` | Missing host libm base-log operations (class E). | `[1.5849625007211563, 4609816855700290921]`; Lua math_log calls log2 and gets bits 4609816855700290920. Three-line probe uses the pinned stdlib. | D: sweep_math_0 through sweep_math_4 (5 differing lines). |
 | `nan-sign.eigs` | Scalar NaNs lose their IEEE sign (class C). | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3`; three-line arithmetic/negation/constructor probe. | D: sweep_format_0 through sweep_format_4, sweep_misc_0, sweep_tonumber_0 (42 differing lines). |
 | `nul-in-string.eigs` | Strings are NUL-terminated. | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | D: number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |

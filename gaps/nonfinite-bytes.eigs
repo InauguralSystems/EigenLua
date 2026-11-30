@@ -1,0 +1,7 @@
+# EigenScript gap: Lua 5.4.9 lstrlib.c str_pack Kdouble copies any double's
+# bytes, including infinity and NaN. f64_to_bytes rejects non-finite input.
+# Expected: [127, 240, 0, 0, 0, 0, 0, 0]. Actual: a value error at line 7,
+# "f64_to_bytes: expected a finite number". Three executable lines:
+x is 1.0 / 0.0
+print of x
+print of (f64_to_bytes of x)

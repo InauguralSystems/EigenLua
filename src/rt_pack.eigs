@@ -192,7 +192,12 @@ define lr_pk_f32value(bits) as:
     local fr is bits - ex * 8388608
     if ex == 0:
         return sign * fr * (pow of [2, -149])
-    # 255 is inf/nan: the direct translation computes the value it encodes
+    # str_unpack Kfloat copies IEEE bits then converts float to lua_Number.
+    # Exponent 255 encodes non-finite values, not a normal significand.
+    if ex == 255:
+        if fr == 0:
+            return sign * (1.0 / 0.0)
+        return sign * (0.0 / 0.0)
     return sign * (fr + 8388608) * (pow of [2, ex - 150])
 
 define lr_pk_order(bytes, little) as:

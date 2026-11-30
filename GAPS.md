@@ -21,6 +21,12 @@ They do not provide the host libm calls used by `lmathlib.c math_log`.
 The three-line probe returns `log2(3)` bits 4609816855700290921 instead of
 Lua's 4609816855700290920; the five class E lines remain unrepaired here.
 
+`gaps/nonfinite-bytes.eigs` records class I-pack: `str_pack` Kdouble copies
+any double, while the pinned `f64_to_bytes` rejects infinity and NaN.
+The three-line probe prints `inf` and raises `expected a finite number`.
+The separate float32 decoder defect is repaired in EigenLua; this encoding
+refusal remains for both `d` and `n` (12 sweep lines, six in the NUL row).
+
 ### Probe census on the pinned runtime
 
 Measured on EigenScript v0.48.0 at `phase2-consumers-1` on 2026-11-19.

@@ -5,3 +5,4 @@
 - Class F: wrap string-coerced integer unary negation as intarith(LUA_OPUNM) does, including mininteger.
 - Class G: use packint-style shifts/masks for integer words and convert to float before Kfloat magnitude handling.
 - Class H: sign-extend only Kint in packint; zero-fill oversized unsigned integers and string lengths.
+- Class I (unpack): decode float32 exponent 255 as infinity or NaN, following str_unpack Kfloat.
