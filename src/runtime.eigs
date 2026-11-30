@@ -2633,20 +2633,29 @@ define lr_auxsort(t, cmp, lo, up, rnd) as:
 
 # ------------------------------------------------------------ math library
 
+# luaL_checknumber/luaV_tonumber_ converts numeric strings to floats.
+# Keep actual integer arguments intact for math_abs/floor/ceil/fmod/modf's
+# lua_isinteger branch; a string never takes that branch.
+define lr_m_checknum(A, i, fname) as:
+    local x is lr_checknum of [A, i, fname]
+    if type of (lr_arg of [A, i]) == "str":
+        return x * 1.0
+    return x
+
 define lr_m_floor(A) as:
-    local x is lr_checknum of [A, 0, "floor"]
+    local x is lr_m_checknum of [A, 0, "floor"]
     if not (lr_isfinite of (x)):
         return [x]
     return [floor of x]
 
 define lr_m_ceil(A) as:
-    local x is lr_checknum of [A, 0, "ceil"]
+    local x is lr_m_checknum of [A, 0, "ceil"]
     if not (lr_isfinite of (x)):
         return [x]
     return [ceil of x]
 
 define lr_m_abs(A) as:
-    local x is lr_checknum of [A, 0, "abs"]
+    local x is lr_m_checknum of [A, 0, "abs"]
     # lmathlib.c math_abs uses unsigned negation for lua_Integer.
     if lr_isintegerkind of (x) and x < 0:
         return [i64_wrapping_sub of [0, x]]
@@ -2657,7 +2666,7 @@ define lr_m_abs(A) as:
     return [abs of x]
 
 define lr_m_sqrt(A) as:
-    local x is lr_checknum of [A, 0, "sqrt"]
+    local x is lr_m_checknum of [A, 0, "sqrt"]
     return [sqrt of x]
 
 # math.max/min (lmathlib.c 5.4.9) compare with lua_compare, so any values
@@ -2707,8 +2716,8 @@ define lr_m_tointeger(A) as:
 
 define lr_m_fmod(A) as:
     # C evaluates the two luaL_checknumber calls right to left
-    local b is lr_checknum of [A, 1, "fmod"]
-    local a is lr_checknum of [A, 0, "fmod"]
+    local b is lr_m_checknum of [A, 1, "fmod"]
+    local a is lr_m_checknum of [A, 0, "fmod"]
     if b == 0:
         if lr_isintegerkind of (a) and lr_isintegerkind of (b):
             lr_argerr of [2, "fmod", "zero"]

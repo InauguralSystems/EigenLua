@@ -134,35 +134,35 @@ define lr_m_randomseed(A) as:
 lr_m_randomseed of ([])
 
 define lr_m_sin(A) as:
-    return [sin of (lr_checknum of [A, 0, "sin"])]
+    return [sin of (lr_m_checknum of [A, 0, "sin"])]
 
 define lr_m_cos(A) as:
-    return [cos of (lr_checknum of [A, 0, "cos"])]
+    return [cos of (lr_m_checknum of [A, 0, "cos"])]
 
 define lr_m_tan(A) as:
-    return [tan of (lr_checknum of [A, 0, "tan"])]
+    return [tan of (lr_m_checknum of [A, 0, "tan"])]
 
 define lr_m_asin(A) as:
-    return [asin of (lr_checknum of [A, 0, "asin"])]
+    return [asin of (lr_m_checknum of [A, 0, "asin"])]
 
 define lr_m_acos(A) as:
-    return [acos of (lr_checknum of [A, 0, "acos"])]
+    return [acos of (lr_m_checknum of [A, 0, "acos"])]
 
 define lr_m_atan(A) as:
-    local y is lr_checknum of [A, 0, "atan"]
+    local y is lr_m_checknum of [A, 0, "atan"]
     local x is 1
     if lr_arg of [A, 1] != null:
-        x is lr_checknum of [A, 1, "atan"]
+        x is lr_m_checknum of [A, 1, "atan"]
     return [atan2 of [y, x]]
 
 define lr_m_exp(A) as:
-    return [exp of (lr_checknum of [A, 0, "exp"])]
+    return [exp of (lr_m_checknum of [A, 0, "exp"])]
 
 define lr_m_log(A) as:
-    local x is lr_checknum of [A, 0, "log"]
+    local x is lr_m_checknum of [A, 0, "log"]
     if lr_arg of [A, 1] == null:
         return [log of x]
-    local b is lr_checknum of [A, 1, "log"]
+    local b is lr_m_checknum of [A, 1, "log"]
     if b == 2:
         return [(log of x) / (log of 2)]
     if b == 10:
@@ -170,14 +170,14 @@ define lr_m_log(A) as:
     return [(log of x) / (log of b)]
 
 define lr_m_deg(A) as:
-    return [(lr_checknum of [A, 0, "deg"]) * (180 / (pi of null))]
+    return [(lr_m_checknum of [A, 0, "deg"]) * (180 / (pi of null))]
 
 define lr_m_rad(A) as:
-    return [(lr_checknum of [A, 0, "rad"]) * ((pi of null) / 180)]
+    return [(lr_m_checknum of [A, 0, "rad"]) * ((pi of null) / 180)]
 
 # modf: integral part (a float in Lua) and fraction
 define lr_m_modf(A) as:
-    local x is lr_checknum of [A, 0, "modf"]
+    local x is lr_m_checknum of [A, 0, "modf"]
     if x != x:
         return [x, x]
     if x == 1e308 * 10 or x == 0 - (1e308 * 10):
