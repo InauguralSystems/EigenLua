@@ -11,6 +11,11 @@ S=${EIGENLUA_TIMEOUT_SCALE:-1}
 echo "RUN build_ref"
 timeout $((600 * S)) tools/build_ref.sh
 
+# The generated number corpora (tools/arith.py, tools/review2/gen.py,
+# tools/numsweep.py) are the files their generators write today.
+echo "RUN number corpus reproducible"
+timeout $((60 * S)) tools/check_num_corpus.sh
+
 # The product grade (hq#58 EL-REQ-1): bin/eigenlua against the whole corpus,
 # held to LEDGER.md row by row. Before, only a separate non-required job graded
 # bin/eigenlua, so this required job stayed green on a front-end regression the
