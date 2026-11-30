@@ -320,11 +320,10 @@ define lr_fx_a(ax, p, alt, upper) as:
 
 # 64-bit two's complement of an integral n as [hi, lo] 32-bit words.
 define lr_u64(n) as:
-    local hi is floor of (n / 4294967296)
-    local lo is n - hi * 4294967296
-    if hi < 0:
-        hi is hi + 4294967296
-    return [hi, lo]
+    # packint shifts an unsigned integer; division through a double can
+    # round MAXINTEGER up before the old multiply reconstructs it.
+    local word is floor of n
+    return [(word >> 32) & 4294967295, word & 4294967295]
 
 # Digits of the unsigned 64-bit [hi, lo] in base b (8, 10 or 16).
 define lr_u64_digits(w, b, upper) as:

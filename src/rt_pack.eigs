@@ -149,7 +149,8 @@ define lr_pk_f32bits(x) as:
         return sign + 2139095040
     if cls != "finite":
         return 2143289344
-    local ax is abs of x
+    # str_pack Kfloat casts luaL_checknumber to float before encoding.
+    local ax is abs of (x * 1.0)
     if ax == 0:
         return sign
     local me is lr_fx_decompose of (ax)
