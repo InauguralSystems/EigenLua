@@ -1763,7 +1763,7 @@ define lr_len(a, site) as:
 
 # ------------------------------------------------------------ numeric for
 
-# [initial, limit*sign, step, sign, remaining, integer-mode, active]; lvm.c forprep.
+# [initial, limit, step, sign, remaining, integer-mode, active]; lvm.c forprep.
 # remaining is the unsigned number of iterations after the first one. An integer
 # loop needs an integer initial value and step; anything else, strings
 # included (luaV_tonumber_ converts them), makes a float loop.
@@ -1780,26 +1780,27 @@ define lr_forprep(a, b, c, site) as:
             lr_rterr of [site, "'for' step is zero"]
         local lb is lr_fornum of [b, "limit", site]
         local lim is 0
-        # an integer loop runs a precomputed number of times (lvm.c
-        # forprep), so it ends even where a double absorbs the step
-        if c > 0:
-            if lb > 9223372036854775807:
-                lim is 9223372036854775807
-            elif not (lr_isfinite of (lb)):
-                return [a, 0, c, 1, 0, true, false]
+        # lvm.c forlimit first rounds toward the loop's direction. If
+        # that cannot fit an integer, its positive test selects MAXINTEGER;
+        # every other value, including NaN, selects the negative branch.
+        local rounded is lb
+        if lr_isfinite of (lb):
+            if c > 0:
+                rounded is floor of lb
             else:
-                lim is floor of lb
-            if a > lim:
+                rounded is ceil of lb
+        if lr_isintegerkind of (rounded):
+            lim is rounded
+        elif lb > 0:
+            if c < 0:
                 return [a, 0, c, 1, 0, true, false]
+            lim is 9223372036854775807
         else:
-            if lb < -9223372036854775807:
-                lim is i64_wrapping_sub of [-9223372036854775807, 1]
-            elif not (lr_isfinite of (lb)):
+            if c > 0:
                 return [a, 0, c, 1, 0, true, false]
-            else:
-                lim is ceil of lb
-            if a < lim:
-                return [a, 0, c, 1, 0, true, false]
+            lim is i64_wrapping_sub of [-9223372036854775807, 1]
+        if (c > 0 and a > lim) or (c < 0 and a < lim):
+            return [a, 0, c, 1, 0, true, false]
         local span is i64_wrapping_sub of [lim, a]
         local magstep is c
         if c < 0:
@@ -1813,9 +1814,11 @@ define lr_forprep(a, b, c, site) as:
     local fi is (lr_fornum of [a, "initial value", site]) * 1.0
     if fs == 0:
         lr_rterr of [site, "'for' step is zero"]
+    # forprep uses the negation of a strict comparison for the FIRST
+    # iteration; floatforloop uses <= only for subsequent iterations.
     if fs > 0:
-        return [fi, fl, fs, 1, 0, false, false]
-    return [fi, 0 - fl, fs, -1, 0, false, false]
+        return [fi, fl, fs, 1, 0, false, not (fl < fi)]
+    return [fi, fl, fs, -1, 0, false, not (fi < fl)]
 
 # A 'for' control value as a number (strings convert), else luaG_forerror.
 define lr_fornum(v, what, site) as:

@@ -1237,8 +1237,9 @@ define em_numfor(E, s) as:
     em_line of [E, "local " + tm + " is " + tp + "[5]"]
     local ta is em_tmp of (E)
     em_line of [E, "local " + ta + " is " + tp + "[6]"]
-    # Integer loops keep their mode separate from the unsigned remaining count.
-    em_line of [E, "loop while (" + tm + " and " + ta + ") or (not " + tm + " and " + ti + " * " + ts + " <= " + tl + "):"]
+    # forprep supplies first-entry eligibility, separately from the later
+    # floatforloop comparison (NaN makes their predicates differ).
+    em_line of [E, "loop while " + ta + ":"]
     em_indent of (E)
     local LN is em_loop_begin of [E, "lua"]
     LN.endl is s.endl
@@ -1254,6 +1255,14 @@ define em_numfor(E, s) as:
     em_indent of (E)
     em_line of [E, tc + " is i64_wrapping_sub of [" + tc + ", 1]"]
     em_dedent of (E)
+    em_dedent of (E)
+    em_line of [E, "elif " + ts + " > 0:"]
+    em_indent of (E)
+    em_line of [E, ta + " is " + ti + " <= " + tl]
+    em_dedent of (E)
+    em_line of [E, "else:"]
+    em_indent of (E)
+    em_line of [E, ta + " is " + tl + " <= " + ti]
     em_dedent of (E)
     em_block of [E, s.body, s.bend]
     em_line of [E, "null"]
