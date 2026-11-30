@@ -498,7 +498,7 @@ define lr_fx_float(fl, x, conv) as:
         if cls == "nan" or cls == "-nan":
             special is "nan"
         if conv == "E" or conv == "G" or conv == "A" or conv == "F":
-            special is upper of special
+            special is str_upper of special
         return lr_fx_padnum of [lr_fx_sign of [neg, fl], special, fl, fl.width]
     # Formatting is a floating conversion even when its Lua argument has
     # integer kind; convert before abs so INT64_MIN does not overflow.

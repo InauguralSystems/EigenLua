@@ -1233,14 +1233,28 @@ define em_numfor(E, s) as:
     em_line of [E, "local " + ts + " is " + tp + "[3]"]
     local tc is em_tmp of (E)
     em_line of [E, "local " + tc + " is " + tp + "[4]"]
-    # an integer loop counts down tc; a float loop (tc < 0) compares
-    em_line of [E, "loop while " + tc + " > 0 or (" + tc + " < 0 and " + ti + " * " + ts + " <= " + tl + "):"]
+    local tm is em_tmp of (E)
+    em_line of [E, "local " + tm + " is " + tp + "[5]"]
+    local ta is em_tmp of (E)
+    em_line of [E, "local " + ta + " is " + tp + "[6]"]
+    # Integer loops keep their mode separate from the unsigned remaining count.
+    em_line of [E, "loop while (" + tm + " and " + ta + ") or (not " + tm + " and " + ti + " * " + ts + " <= " + tl + "):"]
     em_indent of (E)
     local LN is em_loop_begin of [E, "lua"]
     LN.endl is s.endl
     em_declare of [E, s.v, ti]
-    em_line of [E, ti + " is lr_ari_forstep of [" + ti + ", " + st + ", " + tc + "]"]
-    em_line of [E, tc + " is " + tc + " - 1"]
+    em_line of [E, ti + " is lr_ari_forstep of [" + ti + ", " + st + ", " + tm + "]"]
+    em_line of [E, "if " + tm + ":"]
+    em_indent of (E)
+    em_line of [E, "if " + tc + " == 0:"]
+    em_indent of (E)
+    em_line of [E, ta + " is false"]
+    em_dedent of (E)
+    em_line of [E, "else:"]
+    em_indent of (E)
+    em_line of [E, tc + " is i64_wrapping_sub of [" + tc + ", 1]"]
+    em_dedent of (E)
+    em_dedent of (E)
     em_block of [E, s.body, s.bend]
     em_line of [E, "null"]
     em_dedent of (E)

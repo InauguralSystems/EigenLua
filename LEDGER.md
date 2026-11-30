@@ -93,7 +93,7 @@ A row's class is the class of its **first failure**. Its first ten failures were
 | out of scope | 7 | 7 | 0 |
 | front-end bug (open) | 1 | 1 | 0 |
 | unspecified | 0 | 0 | 0 |
-| PASS / MATCH | 168 | 3 | 165 |
+| PASS / MATCH | 169 | 3 | 166 |
 
 **Scope of the "front-end bug (open)" row: graded rows only.** Its one row is
 `sort.lua`; the count says nothing about code the corpus does not reach, and
@@ -142,7 +142,7 @@ output is the same (vm-op-cost's timings vary).
 | `int64-for-count.eigs` | **Closed in v0.48.0.** | `false`, then `integer overflow in +` at line 14 | None. |
 | `no-float-subtype.eigs` | **Closed in v0.48.0.** | `1` / `1.0` / `3.0` / `9007199254740992.0` / `false` | None. |
 | `no-nonfinite.eigs` | **Closed in v0.48.0.** | `inf` / `inf` | None. |
-| `nul-in-string.eigs` | Strings are NUL-terminated. | `1` | D: number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |
+| `nul-in-string.eigs` | Strings are NUL-terminated. | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | D: number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |
 | `call-depth.eigs` | 4093 VM frames, against Lua's 200000 levels; a Lua call costs three frames, so a program overflows at 1362 Lua levels (round 3 said about 5000 frames and two per call). | `{"kind": "limit", "message": "call stack overflow", "line": 18}` | S: calls (111), errors (553). |
 | `no-tail-calls.eigs` | No proper tail calls. | `{"kind": "limit", "message": "call stack overflow", "line": 13}` | S: calls (119, 122, 176). |
 | `no-weak-refs.eigs` | No weak references and no finalizers. | `[{"x": 1}]` (and `eigenscript --api` lists no weak/finalizer builtin) | S: closure (HANG), gengc, coroutine (417), gc. |

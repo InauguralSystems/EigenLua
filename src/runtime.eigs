@@ -560,6 +560,8 @@ define lr_str2num(s) as:
             # modulo 2^64; build the signed word with wrapping operations.
             v is i64_wrapping_add of [i64_wrapping_mul of [shi, 4294967296], wlo]
         if neg:
+            if isf:
+                return 0.0 - v
             return i64_wrapping_sub of [0, v]
         return v
     local st is i
@@ -1758,12 +1760,12 @@ define lr_len(a, site) as:
 
 # ------------------------------------------------------------ numeric for
 
-# [initial, limit*sign, step, sign, count]; lvm.c forprep. count is the
-# number of iterations of an integer loop, -1 for a float loop. An integer
+# [initial, limit*sign, step, sign, remaining, integer-mode, active]; lvm.c forprep.
+# remaining is the unsigned number of iterations after the first one. An integer
 # loop needs an integer initial value and step; anything else, strings
 # included (luaV_tonumber_ converts them), makes a float loop.
-define lr_ari_forstep(i, step, count) as:
-    if count >= 0:
+define lr_ari_forstep(i, step, integer_mode) as:
+    if integer_mode:
         return i64_wrapping_add of [i, step]
     return i + step
 
@@ -1781,34 +1783,34 @@ define lr_forprep(a, b, c, site) as:
             if lb > 9223372036854775807:
                 lim is 9223372036854775807
             elif not (lr_isfinite of (lb)):
-                return [a, 0, c, 1, 0]
+                return [a, 0, c, 1, 0, true, false]
             else:
                 lim is floor of lb
             if a > lim:
-                return [a, 0, c, 1, 0]
+                return [a, 0, c, 1, 0, true, false]
         else:
             if lb < -9223372036854775807:
                 lim is i64_wrapping_sub of [-9223372036854775807, 1]
             elif not (lr_isfinite of (lb)):
-                return [a, 0, c, 1, 0]
+                return [a, 0, c, 1, 0, true, false]
             else:
                 lim is ceil of lb
             if a < lim:
-                return [a, 0, c, 1, 0]
+                return [a, 0, c, 1, 0, true, false]
         local span is i64_wrapping_sub of [lim, a]
         local magstep is c
         if c < 0:
             magstep is i64_wrapping_sub of [0, c]
             span is i64_wrapping_sub of [a, lim]
-        return [a, 0, c, 1, i64_wrapping_add of [(u64_div of [span, magstep]), 1]]
+        return [a, 0, c, 1, u64_div of [span, magstep], true, true]
     local fl is lr_fornum of [b, "limit", site]
     local fs is lr_fornum of [c, "step", site]
     local fi is lr_fornum of [a, "initial value", site]
     if fs == 0:
         lr_rterr of [site, "'for' step is zero"]
     if fs > 0:
-        return [fi, fl, fs, 1, -1]
-    return [fi, 0 - fl, fs, -1, -1]
+        return [fi, fl, fs, 1, 0, false, false]
+    return [fi, 0 - fl, fs, -1, 0, false, false]
 
 # A 'for' control value as a number (strings convert), else luaG_forerror.
 define lr_fornum(v, what, site) as:
@@ -2440,21 +2442,21 @@ define lr_t_unpack(A) as:
         j is lr_checkint of [A, 2, "unpack"]
     if i > j:
         return []
-    # ltablib.c tunpack rejects when lua_checkstack cannot reserve the result
-    # count.  In a library call the reference's 1,000,000-slot stack has 12
-    # live slots, so 999,987 results fit and 999,988 do not.
+    # ltablib.c tunpack uses luaL_checkstack with LUAI_MAXSTACK (1,000,000).
+    # At this protected library-call depth, 999,982 result slots are available.
+    local maxresults is 999982
     local huge is false
     if i >= 0:
-        if j >= 999987:
-            huge is i <= j - 999987
+        if j >= maxresults:
+            huge is i <= j - maxresults
     elif j < 0:
-        if i <= -999987:
-            huge is j >= i + 999987
+        if i <= 0 - maxresults:
+            huge is j >= i + maxresults
     else:
-        if i < -999987:
+        if i < 0 - maxresults:
             huge is true
         else:
-            huge is j >= 999987 + i
+            huge is j >= maxresults + i
     if huge:
         lr_throw of ((lr_where of (1)) + "too many results to unpack")
     local n is j - i
@@ -2718,10 +2720,12 @@ define lr_m_fmod(A) as:
     # are settled without needing the runtime's missing truncating remainder.
     if a != a or b != b:
         return [(a * 1.0) + (b * 1.0)]
-    if b == 1.0 / 0 or b == -1.0 / 0:
-        return [a * 1.0]
     if a == 1.0 / 0 or a == -1.0 / 0:
         return [a - a]
+    if b == 1.0 / 0 or b == -1.0 / 0:
+        return [a * 1.0]
+    if a == 0:
+        return [a * 1.0]
     local aa is a
     local bb is b
     if aa < 0:

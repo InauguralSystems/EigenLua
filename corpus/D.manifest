@@ -172,3 +172,5 @@ number_kinds.lua unspecified-audit: ok
 
 review2_kinds.lua unspecified-audit: ok
 number_review_nul_pack.lua unspecified-audit: ok
+
+number_runtime_review4.lua unspecified-audit: ok

@@ -1,0 +1,1 @@
+- Fix wide numeric loops and Lua 5.4 number-library edge semantics found in review (#77).

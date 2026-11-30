@@ -11,3 +11,4 @@
 bytes is [97, 0, 98]
 s is str_from_bytes of bytes
 print of (len of s)
+print of (len of (chr of 0))
