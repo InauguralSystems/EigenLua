@@ -19,7 +19,27 @@ local function S(ok, ...)
   for i = 1, n do t[i] = R((select(i, ...))) end
   return "(" .. concat(t, " ") .. ")"
 end
+-- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
+-- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
+-- the padding around it, a precision cut of it). So the rows that render a
+-- value as text (string.format, tostring, concatenation, table.concat) use
+-- shown: when the row's arguments include a NaN (its tag names `nan`), a
+-- string result prints as a marker. Numbers (R spells every NaN "float:nan")
+-- and error messages stay exact, and every other row uses show.
+local function SN(ok, ...)
+  if not ok then return "ERR " .. tostring((...)) end
+  local n = select("#", ...)
+  local t = {}
+  for i = 1, n do
+    local v = (select(i, ...))
+    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+  end
+  return "(" .. concat(t, " ") .. ")"
+end
 local function show(tag, ...) print(tag, S(...)) end
+local function shown(tag, ...)
+  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+end
 show("L 0 + maxint", pcall(function() return 0 + 9223372036854775807 end))
 show("L 0 + hexflt", pcall(function() return 0 + 0x1p4 end))
 show("L 1 + 7", pcall(function() return 1 + 7 end))

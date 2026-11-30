@@ -13,7 +13,7 @@ Every ledger entry is exactly one of:
 
 ## Gaps standing on EigenScript v0.48.0
 
-The number sweep charges class C to `gaps/nan-sign.eigs`: scalar arithmetic, negation, and `f64_from_bits` all canonicalize NaNs, so the sign printed by Lua cannot survive the direct value mapping. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
+`gaps/nan-sign.eigs` records that scalar arithmetic, negation and `f64_from_bits` all canonicalize NaNs, so a NaN's sign does not survive the direct value mapping. The sign of NaN is unspecified behavior (below), so no graded line is charged to it: the number sweep prints a NaN's text rendering as a marker. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
 
 `gaps/log-base.eigs` records class E: the pinned VM exposes natural `log`,
 and its stdlib `log2`/`log10` use a ratio plus an exact-power correction.
@@ -42,7 +42,7 @@ classify a current ledger row.
 | `handler-after-overflow.eigs` | `[true, 0, true, 4094]` | open |
 | `int64-for-count.eigs` | `false`, then integer overflow at line 14 | closed history |
 | `list-literal-cap.eigs` | `1024`, parser diagnostics, `eval: parse error in code string` | open |
-| `nan-sign.eigs` | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3` | open; sweep class C, 42 differing lines |
+| `nan-sign.eigs` | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3` | open; no graded first difference (the sign of NaN is unspecified) |
 | `nesting-limits.eigs` | indentation diagnostics, parse failure, then compile-nesting failure | open |
 | `no-errno.eigs` | located `No such file or directory` error at line 15 | closed |
 | `no-float-subtype.eigs` | `1`, `1.0`, `3.0`, `9007199254740992.0`, `false` | closed history |
@@ -168,8 +168,8 @@ the progress lines catch a late exit, and the floor catches an early one.
 **Number printing is graded on purpose.** The manual leaves number-to-string formatting to the implementation, but
 every program prints numbers, and a guest that prints them differently from `lua` is useless in practice. Tier D's
 `num_print.lua` therefore pins PUC-Rio's rule: `%.14g`, with `.0` appended to integral floats. It also covers
-`inf`/`-inf`/`-0.0`, `2^53`, `2^63` and `math.pi`. Historical rows normalize NaNs through `0/0 ~= 0/0`; the #77 numeric sweep additionally pins the host reference
-NaN spellings and records the remaining sign differences as class C.
+`inf`/`-inf`/`-0.0`, `2^53`, `2^63` and `math.pi`. The sign of NaN is NOT graded, since C prints `nan` or `-nan`;
+NaN is checked only through `0/0 ~= 0/0`, and the number sweep prints a NaN's text rendering as a marker.
 
 Randomness that IS specified is graded exactly. The 5.4 manual specifies xoshiro256**, its seeding, and its float
 and range mapping, so `rng_xoshiro.lua` in Tier D requires the candidate's `math.random` to be bit-exact.
@@ -204,11 +204,12 @@ The Lua 5.4 manual leaves these to the implementation:
 - the border `#t` returns when a table has holes (§3.4.7);
 - `tostring` of tables, functions and threads;
 - number formatting, which this repo nevertheless grades against PUC-Rio's `%.14g` on purpose (see Tier S);
-- the sign of NaN.
+- the sign of NaN;
+- the exact `table.unpack` result limit, and stack exhaustion near `LUAI_MAXSTACK` in general (see LEDGER.md, "The
+  table.unpack result limit").
 
-Outside the #77 numeric sweep's explicit host-format/NaN-sign measurement, a Tier D program avoids these.
-It sorts keys, takes `#t` only of sequences, or checks that the result IS a valid border and prints that boolean.
-The numeric sweep is kept frozen; its runtime sign gap is recorded rather than removed from the oracle.
+A Tier D program must not print any of these. It sorts keys, takes `#t` only of sequences, or checks that the result
+IS a valid border and prints that boolean. A divergence that traces to unspecified behavior is fixed in the corpus.
 
 ### Front-end decision, day one: source positions are output
 

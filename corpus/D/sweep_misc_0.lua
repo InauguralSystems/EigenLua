@@ -19,7 +19,27 @@ local function S(ok, ...)
   for i = 1, n do t[i] = R((select(i, ...))) end
   return "(" .. concat(t, " ") .. ")"
 end
+-- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
+-- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
+-- the padding around it, a precision cut of it). So the rows that render a
+-- value as text (string.format, tostring, concatenation, table.concat) use
+-- shown: when the row's arguments include a NaN (its tag names `nan`), a
+-- string result prints as a marker. Numbers (R spells every NaN "float:nan")
+-- and error messages stay exact, and every other row uses show.
+local function SN(ok, ...)
+  if not ok then return "ERR " .. tostring((...)) end
+  local n = select("#", ...)
+  local t = {}
+  for i = 1, n do
+    local v = (select(i, ...))
+    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+  end
+  return "(" .. concat(t, " ") .. ")"
+end
 local function show(tag, ...) print(tag, S(...)) end
+local function shown(tag, ...)
+  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+end
 local V = {
   {"0", 0},
   {"1", 1},
@@ -167,8 +187,8 @@ for _, p in ipairs(V) do
   show("sub(hello,1," .. p[1] .. ")", pcall(string.sub, "hello", 1, p[2]))
   show("select(" .. p[1] .. ")", pcall(function(v) return select(v, "a", "b", "c") end, p[2]))
   show("tbl.insert(" .. p[1] .. ")", pcall(function(v) local t = {1, 2, 3}; table.insert(t, v, 9); return t[1], t[2], t[3], t[4] end, p[2]))
-  show("concatsep(" .. p[1] .. ")", pcall(table.concat, {1, 2.5, "x"}, p[2]))
-  show("concat(" .. p[1] .. ")", pcall(table.concat, {p[2]}))
+  shown("concatsep(" .. p[1] .. ")", pcall(table.concat, {1, 2.5, "x"}, p[2]))
+  shown("concat(" .. p[1] .. ")", pcall(table.concat, {p[2]}))
   show("key(" .. p[1] .. ")", pcall(function(v) local t = {}; t[v] = 1; local k = next(t); return k, t[v] end, p[2]))
   show("find(" .. p[1] .. ")", pcall(string.find, "a1b2.5c", p[2]))
   show("rawlen/rawequal(" .. p[1] .. ")", pcall(rawequal, p[2], 1))

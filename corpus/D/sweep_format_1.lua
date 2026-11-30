@@ -19,7 +19,27 @@ local function S(ok, ...)
   for i = 1, n do t[i] = R((select(i, ...))) end
   return "(" .. concat(t, " ") .. ")"
 end
+-- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
+-- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
+-- the padding around it, a precision cut of it). So the rows that render a
+-- value as text (string.format, tostring, concatenation, table.concat) use
+-- shown: when the row's arguments include a NaN (its tag names `nan`), a
+-- string result prints as a marker. Numbers (R spells every NaN "float:nan")
+-- and error messages stay exact, and every other row uses show.
+local function SN(ok, ...)
+  if not ok then return "ERR " .. tostring((...)) end
+  local n = select("#", ...)
+  local t = {}
+  for i = 1, n do
+    local v = (select(i, ...))
+    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+  end
+  return "(" .. concat(t, " ") .. ")"
+end
 local function show(tag, ...) print(tag, S(...)) end
+local function shown(tag, ...)
+  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+end
 local V = {
   {"0", 0},
   {"1", 1},
@@ -123,9 +143,9 @@ local V = {
 }
 local SP = {"%d", "%5d", "%-5d|", "%+d", "% d", "%05d", "%.3d", "%.0d", "%i", "%x", "%X", "%#x", "%o", "%#o", "%e", "%.3e", "%E", "%10.2e", "%-12.3e|", "%f", "%.0f", "%.1f", "%.20f", "%-12.3f|", "%+f", "%010f", "%#.0f", "%F", "%g", "%.3g", "%10g", "%#g", "%G", "%.17g", "%.0g", "%+.3g", "%a", "%A", "%.3a", "%.0a", "%q", "%s", "%10s", "%.3s", "%u", "%5.2s", "%%", "%99d", "%100d", "%.99f", "%.100f", "%010.3f", "%-010d|", "%+.1e", "%010e", "%010g", "%010a", "%010x", "%#X", "%#o", "%#e", "%#a"}
 for i, sp in ipairs(SP) do if mine(i) then
-  for _, p in ipairs(V) do show("fmt(" .. sp .. "," .. p[1] .. ")", pcall(fmt, sp, p[2])) end
+  for _, p in ipairs(V) do shown("fmt(" .. sp .. "," .. p[1] .. ")", pcall(fmt, sp, p[2])) end
 end end
 if CH == 0 then
-for _, p in ipairs(V) do show("fmt(%d%s," .. p[1] .. ")", pcall(fmt, "%d %s %g", p[2], p[2], p[2])) end
+for _, p in ipairs(V) do shown("fmt(%d%s," .. p[1] .. ")", pcall(fmt, "%d %s %g", p[2], p[2], p[2])) end
 show("fmt(%d)", pcall(fmt, "%d"))
 end

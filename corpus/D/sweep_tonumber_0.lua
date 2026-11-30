@@ -19,7 +19,27 @@ local function S(ok, ...)
   for i = 1, n do t[i] = R((select(i, ...))) end
   return "(" .. concat(t, " ") .. ")"
 end
+-- The sign of NaN is unspecified (GAPS.md, "Unspecified behavior is a ledger
+-- class"), and C prints it inside every rendering of a NaN ("-nan", "+nan",
+-- the padding around it, a precision cut of it). So the rows that render a
+-- value as text (string.format, tostring, concatenation, table.concat) use
+-- shown: when the row's arguments include a NaN (its tag names `nan`), a
+-- string result prints as a marker. Numbers (R spells every NaN "float:nan")
+-- and error messages stay exact, and every other row uses show.
+local function SN(ok, ...)
+  if not ok then return "ERR " .. tostring((...)) end
+  local n = select("#", ...)
+  local t = {}
+  for i = 1, n do
+    local v = (select(i, ...))
+    t[i] = type(v) == "string" and "str:<rendering of a NaN>" or R(v)
+  end
+  return "(" .. concat(t, " ") .. ")"
+end
 local function show(tag, ...) print(tag, S(...)) end
+local function shown(tag, ...)
+  if tag:find("nan", 1, true) then print(tag, SN(...)) else print(tag, S(...)) end
+end
 local V = {
   {"0", 0},
   {"1", 1},
@@ -133,8 +153,8 @@ for _, b in ipairs({BS[1], BS[3], BS[4], BS[14]}) do
 end
 show("tonumber()", pcall(tonumber))
 for _, p in ipairs(V) do
-  show("tostring(" .. p[1] .. ")", pcall(tostring, p[2]))
-  show("concat(" .. p[1] .. ")", pcall(function(v) return v .. "|" end, p[2]))
-  show("concat2(" .. p[1] .. ")", pcall(function(v) return "|" .. v end, p[2]))
+  shown("tostring(" .. p[1] .. ")", pcall(tostring, p[2]))
+  shown("concat(" .. p[1] .. ")", pcall(function(v) return v .. "|" end, p[2]))
+  shown("concat2(" .. p[1] .. ")", pcall(function(v) return "|" .. v end, p[2]))
   show("tointeger(" .. p[1] .. ")", pcall(math.tointeger, p[2]))
 end
