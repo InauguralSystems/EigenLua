@@ -353,7 +353,10 @@ define lr_s_unpack(A) as:
     local data is lr_checkstr of [A, 1, "unpack"]
     local ld is len of data
     local bytes is lr_bytes of (data)
-    local pos is (lr_posrelat of [lr_optint of [A, 2, "unpack", 1], ld]) - 1
+    # str_unpack uses luaL_optinteger/posrelatI: even a float spelling
+    # becomes an integer position before alignment and next-position math.
+    local position is floor of (lr_optint of [A, 2, "unpack", 1])
+    local pos is (lr_posrelat of [position, ld]) - 1
     if pos > ld or pos < 0:
         lr_argerr of [3, "unpack", "initial position out of string"]
     local h is {"little": true, "maxalign": 1}

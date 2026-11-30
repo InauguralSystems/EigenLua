@@ -7,3 +7,4 @@
 - Class H: sign-extend only Kint in packint; zero-fill oversized unsigned integers and string lengths.
 - Class I (unpack): decode float32 exponent 255 as infinity or NaN, following str_unpack Kfloat.
 - Class J: emit addition of the negated small integer constant for subtraction, retaining __sub fallback operands as finishbinexpneg does.
+- Class K: convert integral unpack positions to integer kind before posrelatI and next-position arithmetic, following str_unpack.
