@@ -16,7 +16,9 @@ define lr_u8_iscont(s, i) as:
 define lr_u8_posrelat(pos, n) as:
     if pos >= 0:
         return pos
-    if 0 - pos > n:
+    # lutf8lib.c u_posrelat compares 0u - (size_t)pos > len unsigned, which
+    # cannot overflow; pos < -n is the same test without negating mininteger.
+    if pos < 0 - n:
         return 0
     return n + pos + 1
 
