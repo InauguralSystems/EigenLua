@@ -257,16 +257,51 @@ define em_floatargs(args) as:
     local i is 0
     for a in args:
         local k is em_folded_key of (a)
-        if k != null and k[0] == "float":
+        if (k != null and k[0] == "float") or (k == null and em_numeric_kind of (a) == "float"):
             append of [tags, str of i]
         i is i + 1
     if len of tags == 1:
         return ""
     return join of [tags, ","]
 
+# Result subtype for an all-numeric constant expression, including an
+# expression constfolding deliberately leaves for runtime (lcode.c:1340,
+# 1347-1350).  Call metadata still needs that runtime result's TValue tag.
+define em_numeric_kind(e) as:
+    if e.k == "Num":
+        if e.fl:
+            return "float"
+        return "int"
+    if e.k == "Paren":
+        return em_numeric_kind of (e.e)
+    if e.k == "Name" and e.var != null and e.var.attr == "const" and e.var.cinit != null:
+        return em_numeric_kind of (e.var.cinit)
+    if e.k == "Un" and (e.op == "-" or e.op == "~"):
+        local ak is em_numeric_kind of (e.a)
+        if ak == null:
+            return null
+        if e.op == "~":
+            return "int"
+        return ak
+    if e.k == "Bin":
+        local ak is em_numeric_kind of (e.a)
+        local bk is em_numeric_kind of (e.b)
+        if ak == null or bk == null:
+            return null
+        if e.op == "&" or e.op == "|" or e.op == "~" or e.op == "<<" or e.op == ">>":
+            return "int"
+        if e.op == "/" or e.op == "^" or ak == "float" or bk == "float":
+            return "float"
+        return "int"
+    return null
+
 # Lua's variable description for an operand, as in its error messages.
 define em_desc(E, e) as:
     if e.k == "Name":
+        # A <const> numeral is an immediate/constant operand, not a named
+        # register, even when lcode.c:1340 refuses to fold its parent.
+        if e.var != null and e.var.attr == "const" and e.var.cinit != null and em_folded_key of (e) != null:
+            return ""
         if e.var == null:
             return "global '" + e.n + "'"
         if e.var.fn.id != E.fn.id:
@@ -303,7 +338,7 @@ define em_desc(E, e) as:
 
 # lobject.c luaO_tointegerns: conversion used by luaO_rawarith's bitwise arm.
 define em_tointegerns(v) as:
-    if v[0] == "str" or v[1] != floor of v[1] or v[1] < -9223372036854775808 or v[1] >= 9223372036854775808:
+    if v[0] == "str" or v[1] != v[1] or v[1] < -9223372036854775808 or v[1] >= 9223372036854775808 or v[1] != floor of v[1]:
         return null
     return v[1]
 
@@ -312,31 +347,27 @@ define em_tointegerns(v) as:
 define em_shiftl(x, n) as:
     if n <= -64 or n >= 64:
         return 0
-    if n == 0:
-        return x
-    local hi is floor of (x / 4294967296)
-    local lo is x - hi * 4294967296
-    if hi < 0:
-        hi is hi + 4294967296
-    local M is 4294967295
-    if n > 0:
-        if n >= 32:
-            hi is (lo << (n - 32)) & M
-            lo is 0
-        else:
-            hi is ((hi << n) & M) | (lo >> (32 - n))
-            lo is (lo << n) & M
-    else:
-        local s is 0 - n
-        if s >= 32:
-            lo is hi >> (s - 32)
-            hi is 0
-        else:
-            lo is (lo >> s) | ((hi << (32 - s)) & M)
-            hi is hi >> s
-    if hi >= 2147483648:
-        hi is hi - 4294967296
-    return hi * 4294967296 + lo
+    if n >= 0:
+        return x << n
+    return x >> (0 - n)
+
+# Constant-folding counterpart of the runtime's exact signed division.
+define lr_ari_emit_idivint(x, y) as:
+    if y == -1:
+        return i64_wrapping_sub of [0, x]
+    local ax is x
+    local ay is y
+    if x < 0:
+        ax is i64_wrapping_sub of [0, x]
+    if y < 0:
+        ay is i64_wrapping_sub of [0, y]
+    local q is u64_div of [ax, ay]
+    local r is u64_rem of [ax, ay]
+    if (x < 0) != (y < 0):
+        q is i64_wrapping_sub of [0, q]
+        if r != 0:
+            q is i64_wrapping_sub of [q, 1]
+    return q
 
 # lobject.c luaO_rawarith, for the operators accepted by lcode.c validop.
 # A null result means either that conversion failed or that the operation is
@@ -360,38 +391,57 @@ define em_rawarith(op, a, b) as:
             return ["int", bit_xor of [ai, bi]]
         if op == "<<":
             return ["int", em_shiftl of [ai, bi]]
-        return ["int", em_shiftl of [ai, 0 - bi]]
+        # lvm.c luaV_shiftr is luaV_shiftl(x, intop(-, 0, y)): a wrapping
+        # negation, so a mininteger count is a left shift by mininteger (0).
+        return ["int", em_shiftl of [ai, i64_wrapping_sub of [0, bi]]]
     local fl is a[0] == "float" or (b != null and b[0] == "float")
     if op == "/" or op == "^":
         fl is true
     local v is null
     if op == "-u":
-        v is 0 - a[1]
+        if fl:
+            v is 0.0 - a[1]
+        else:
+            v is i64_wrapping_sub of [0, a[1]]
     elif op == "+":
-        v is a[1] + b[1]
+        if fl:
+            v is a[1] + b[1]
+        else:
+            v is i64_wrapping_add of [a[1], b[1]]
     elif op == "-":
-        v is a[1] - b[1]
+        if fl:
+            v is a[1] - b[1]
+        else:
+            v is i64_wrapping_sub of [a[1], b[1]]
     elif op == "*":
-        v is a[1] * b[1]
+        if fl:
+            v is a[1] * b[1]
+        else:
+            v is i64_wrapping_mul of [a[1], b[1]]
     elif op == "/" and b[1] != 0:
         v is a[1] / b[1]
-    elif op == "^" and not (a[1] < 0 and b[1] != floor of b[1]):
+    elif op == "^" and not (a[1] < 0 and (b[1] != b[1] or b[1] == 1.0 / 0 or b[1] == -1.0 / 0 or b[1] != floor of b[1])):
         v is pow of [a[1], b[1]]
     elif op == "%" and b[1] != 0:
-        v is a[1] % b[1]
+        if not fl and a[1] == -9223372036854775808 and b[1] == -1:
+            v is 0
+        else:
+            v is a[1] % b[1]
         if v != 0 and (v < 0) != (b[1] < 0):
             v is v + b[1]
     elif op == "//" and b[1] != 0:
-        v is floor of (a[1] / b[1])
+        if not fl:
+            v is lr_ari_emit_idivint of [a[1], b[1]]
+        else:
+            v is floor of (a[1] / b[1])
     else:
         return null
     if fl:
         return ["float", v]
     return ["int", v]
 
-# lcode.c constfolding, including validop's refusal rules.  Integer overflow
-# beyond EigenScript's exact range stays unfolded (the documented no-int64
-# gap); floating NaN and both signs of floating zero also stay unfolded.
+# lcode.c constfolding, including validop's refusal rules.  Floating NaN and
+# both signs of floating zero stay unfolded.
 # The returned tag preserves Lua's integer/float subtype because only an
 # integer in OP_GETI's byte-sized range receives the "integer index" name.
 define em_folded_key(e) as:
@@ -407,28 +457,32 @@ define em_folded_key(e) as:
         return em_folded_key of (e.var.cinit)
     if e.k == "Un" and (e.op == "-" or e.op == "~"):
         local a is em_folded_key of (e.a)
+        # lcode.c:1340 refuses an operand that is not a numeral.
         if a == null or a[0] == "str":
             return null
         local uop is "~u"
         if e.op == "-":
             uop is "-u"
         local uv is em_rawarith of [uop, a, null]
+        # lcode.c:1321-1324 refuse a failed integer conversion for bitwise ops;
+        # lcode.c:1347-1350 refuse a NaN or zero floating result.
         if uv == null or (uv[0] == "float" and (uv[1] != uv[1] or uv[1] == 0)):
             return null
         return uv
     if e.k == "Bin":
         local a is em_folded_key of (e.a)
         local b is em_folded_key of (e.b)
+        # lcode.c:1340 refuses an operand that is not a numeral.
         if a == null or b == null or a[0] == "str" or b[0] == "str":
             return null
         local r is em_rawarith of [e.op, a, b]
+        # lcode.c:1321-1324 refuse a failed integer conversion for bitwise ops;
+        # lcode.c:1326-1327 refuse division, integer division, or modulo by 0;
+        # lcode.c:1347-1350 refuse the NaN from an invalid real power.
         if r == null:
             return null
         local v is r[1]
-        # All integer values EigenScript can represent exactly are safely
-        # inside Lua's int64 range.  Reject rounded arithmetic as overflow.
-        if r[0] == "int" and (v > 9007199254740991 or v < -9007199254740991):
-            return null
+        # lcode.c:1347-1350 refuse a NaN or zero floating result.
         if r[0] == "float" and (v != v or v == 0):
             return null
         return r
@@ -482,6 +536,10 @@ define em_nulstr(e) as:
     return "(str_from_bytes of (" + (em_listlit of (bs)) + "))"
 
 define em_numlit(E, v) as:
+    # `num` accepts overflow spellings such as 1e400, but not the formatted
+    # words inf/nan.  Emit their IEEE bytes without first reparsing `str`.
+    if v != v or v == 1.0 / 0 or v == -1.0 / 0:
+        return "(f64_from_bits of (" + (str of (f64_bits of v)) + "))"
     local s is str of v
     if (num of s) == v and index_of of [s, "e"] < 0 and index_of of [s, "n"] < 0:
         if v < 0:
@@ -642,6 +700,10 @@ define em_expr(E, e) as:
     if k == "False":
         return "false"
     if k == "Num":
+        # A source integer at the signed boundary cannot be respelled as a
+        # negative EigenScript literal: its lexer first sees +2^63.
+        if not e.fl and e.v == -9223372036854775808:
+            return "(i64_wrapping_sub of [-9223372036854775807, 1])"
         return em_numlit of [E, e.v]
     if k == "Str":
         if e.z:
@@ -688,6 +750,13 @@ define em_expr(E, e) as:
             return em_andor of [E, e]
         local site is em_site of [E, e.line, em_desc of [E, e.a], em_desc of [E, e.b]]
         local cs is em_operands of [E, [e.a, e.b]]
+        if e.op == "-":
+            # finishbinexpneg emits OP_ADDI for integer constants whose
+            # value AND negation fit sC (-127..127). MMBINI retains the
+            # original constant for a __sub fallback.
+            local rhs is em_folded_key of (e.b)
+            if rhs != null and rhs[0] == "int" and rhs[1] >= -127 and rhs[1] <= 127:
+                return "(lr_subi of [" + cs[0] + ", " + cs[1] + ", " + site + "])"
         return "(" + (em_binop_fn of (e.op)) + " of [" + cs[0] + ", " + cs[1] + ", " + site + "])"
     throw of (["INTERNAL", "unknown expression " + k])
 
@@ -1211,14 +1280,37 @@ define em_numfor(E, s) as:
     em_line of [E, "local " + ts + " is " + tp + "[3]"]
     local tc is em_tmp of (E)
     em_line of [E, "local " + tc + " is " + tp + "[4]"]
-    # an integer loop counts down tc; a float loop (tc < 0) compares
-    em_line of [E, "loop while " + tc + " > 0 or (" + tc + " < 0 and " + ti + " * " + ts + " <= " + tl + "):"]
+    local tm is em_tmp of (E)
+    em_line of [E, "local " + tm + " is " + tp + "[5]"]
+    local ta is em_tmp of (E)
+    em_line of [E, "local " + ta + " is " + tp + "[6]"]
+    # forprep supplies first-entry eligibility, separately from the later
+    # floatforloop comparison (NaN makes their predicates differ).
+    em_line of [E, "loop while " + ta + ":"]
     em_indent of (E)
     local LN is em_loop_begin of [E, "lua"]
     LN.endl is s.endl
     em_declare of [E, s.v, ti]
-    em_line of [E, ti + " is " + ti + " + " + st]
-    em_line of [E, tc + " is " + tc + " - 1"]
+    em_line of [E, ti + " is lr_ari_forstep of [" + ti + ", " + st + ", " + tm + "]"]
+    em_line of [E, "if " + tm + ":"]
+    em_indent of (E)
+    em_line of [E, "if " + tc + " == 0:"]
+    em_indent of (E)
+    em_line of [E, ta + " is false"]
+    em_dedent of (E)
+    em_line of [E, "else:"]
+    em_indent of (E)
+    em_line of [E, tc + " is i64_wrapping_sub of [" + tc + ", 1]"]
+    em_dedent of (E)
+    em_dedent of (E)
+    em_line of [E, "elif " + ts + " > 0:"]
+    em_indent of (E)
+    em_line of [E, ta + " is " + ti + " <= " + tl]
+    em_dedent of (E)
+    em_line of [E, "else:"]
+    em_indent of (E)
+    em_line of [E, ta + " is " + tl + " <= " + ti]
+    em_dedent of (E)
     em_block of [E, s.body, s.bend]
     em_line of [E, "null"]
     em_dedent of (E)

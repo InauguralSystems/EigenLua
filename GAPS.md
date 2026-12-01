@@ -11,6 +11,46 @@ Every ledger entry is exactly one of:
 - **unspecified** behavior, fixed in the corpus;
 - **out of scope**, listed below and never graded.
 
+## Gaps standing on EigenScript v0.48.0
+
+`gaps/nan-sign.eigs` records that scalar arithmetic, negation and `f64_from_bits` all canonicalize NaNs, so a NaN's sign does not survive the direct value mapping. The sign of NaN is unspecified behavior (below), so no graded line is charged to it: the number sweep prints the sign slot of a NaN's text rendering as `?`. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
+
+`gaps/log-base.eigs` records class E: the pinned VM exposes natural `log`,
+and its stdlib `log2`/`log10` use a ratio plus an exact-power correction.
+They do not provide the host libm calls used by `lmathlib.c math_log`.
+The probe, the ratio EigenLua computes, returns `log2(3)` bits 4609816855700290921 instead of
+Lua's 4609816855700290920 (EigenScript#2624); the five class E lines remain unrepaired here.
+
+### Probe census on the pinned runtime
+
+Measured on EigenScript v0.48.0 at `phase2-consumers-1` on 2026-11-19.
+The command was `for f in gaps/*.eigs; do timeout 30 eigenscript "$f"; done`;
+diagnostic locations below omit the repeated source excerpt and stack frame.
+An entry marked **closed** is retained as history and must not be used to
+classify a current ledger row.
+
+| probe | current significant output | state |
+|---|---|---|
+| `call-depth.eigs` | `{"kind": "limit", "message": "call stack overflow", "line": 18, ...}` | open |
+| `expr-nesting.eigs` | `51`, parser diagnostics, `eval: parse error in code string` | open |
+| `handler-after-overflow.eigs` | `[true, 0, true, 4094]` | open |
+| `int64-for-count.eigs` | `false`, then integer overflow at line 14 | closed history |
+| `list-literal-cap.eigs` | `1024`, parser diagnostics, `eval: parse error in code string` | open |
+| `nan-sign.eigs` | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3` | open; no graded first difference (the sign of NaN is unspecified) |
+| `nesting-limits.eigs` | indentation diagnostics, parse failure, then compile-nesting failure | open |
+| `no-errno.eigs` | located `No such file or directory` error at line 15 | closed |
+| `no-float-subtype.eigs` | `1`, `1.0`, `3.0`, `9007199254740992.0`, `false` | closed history |
+| `no-int64.eigs` | `9007199254740993`, then integer overflow at line 13 | closed history |
+| `no-nonfinite.eigs` | `inf`, `inf` | closed history |
+| `no-string-identity.eigs` | `true`, `str` | open |
+| `no-tail-calls.eigs` | `{"kind": "limit", "message": "call stack overflow", "line": 13, ...}` | open |
+| `no-weak-refs.eigs` | `[{"x": 1}]` | open |
+| `nul-in-string.eigs` | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | open; explains the seven pre-sweep D rows and sweep_nul_0 (first difference at line 1) |
+| `pipe-read-line.eigs` | for `a\r\nb`: `["a\r\n", 3, "b", 1, null]`; with final newline: `["a\r\n", 3, "b\n", 2, null]` | closed; not a graded first difference |
+| `subscript-nesting.eigs` | `300`, `300` | closed |
+| `task-limit.eigs` | `task_spawn: too many live tasks (max 255)`, `255` | open |
+| `vm-op-cost.eigs` | four timing rows; this run measured 1.11, 0.22, 1.58, and 22.68 microseconds | performance observation, not a semantic first difference |
+
 ## The oracle
 
 The reference is **PUC-Rio Lua 5.4.9**, built from the release tarball and verified against the SHA-256 that lua.org
@@ -123,7 +163,7 @@ the progress lines catch a late exit, and the floor catches an early one.
 every program prints numbers, and a guest that prints them differently from `lua` is useless in practice. Tier D's
 `num_print.lua` therefore pins PUC-Rio's rule: `%.14g`, with `.0` appended to integral floats. It also covers
 `inf`/`-inf`/`-0.0`, `2^53`, `2^63` and `math.pi`. The sign of NaN is NOT graded, since C prints `nan` or `-nan`;
-NaN is checked only through `0/0 ~= 0/0`.
+NaN is checked only through `0/0 ~= 0/0`, and the number sweep prints the sign slot of a NaN's rendering as `?`.
 
 Randomness that IS specified is graded exactly. The 5.4 manual specifies xoshiro256**, its seeding, and its float
 and range mapping, so `rng_xoshiro.lua` in Tier D requires the candidate's `math.random` to be bit-exact.
@@ -158,7 +198,9 @@ The Lua 5.4 manual leaves these to the implementation:
 - the border `#t` returns when a table has holes (§3.4.7);
 - `tostring` of tables, functions and threads;
 - number formatting, which this repo nevertheless grades against PUC-Rio's `%.14g` on purpose (see Tier S);
-- the sign of NaN.
+- the sign of NaN;
+- the exact `table.unpack` result limit, and stack exhaustion near `LUAI_MAXSTACK` in general (see LEDGER.md, "The
+  table.unpack result limit").
 
 A Tier D program must not print any of these. It sorts keys, takes `#t` only of sequences, or checks that the result
 IS a valid border and prints that boolean. A divergence that traces to unspecified behavior is fixed in the corpus.

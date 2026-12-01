@@ -1,0 +1,9 @@
+# EigenScript gap: scalar NaNs cannot retain the IEEE sign Lua prints.
+# Lua 5.4.9 lobject.c numarith/luai_numunm flips a NaN sign. Expected bits
+# distinguish +NaN (9221120237041090560) and -NaN (-2251799813685248).
+# N12 canonicalizes arithmetic and f64_from_bits alike. Actual on the pin:
+# [9221120237041090560, 9221120237041090560, 9221120237041090560].
+# Three executable lines, including an explicit negative-NaN constructor:
+a is 0.0 / 0.0
+b is -a
+print of [f64_bits of a, f64_bits of b, f64_bits of (f64_from_bits of -2251799813685248)]

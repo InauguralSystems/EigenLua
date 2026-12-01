@@ -1,0 +1,1 @@
+- Made constant folding follow Lua's valid-operation refusals without an extra exact-float integer limit (#77).
