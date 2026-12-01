@@ -233,3 +233,8 @@ sweep_loops_lit_2.lua unspecified-audit: ok
 sweep_misc_0.lua unspecified-audit: ok
 sweep_intarg_0.lua unspecified-audit: ok
 sweep_nul_0.lua unspecified-audit: ok
+fold_0.lua unspecified-audit: ok
+fold_1.lua unspecified-audit: ok
+fold_2.lua unspecified-audit: ok
+fold_3.lua unspecified-audit: ok
+fold_limit.lua unspecified-audit: ok

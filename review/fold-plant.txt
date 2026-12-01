@@ -1,0 +1,22 @@
+EigenLua #77 constant-folder limit plant
+
+Plant: remove only these two lines from em_folded_key in src/emit.eigs:
+
+        if r[0] == "int" and (v > 9007199254740991 or v < -9007199254740991):
+            return null
+
+Command:
+
+EIGENSCRIPT=/tmp/EigenScript/src/eigenscript tools/grade.sh --candidate "$PWD/bin/eigenlua" --tier D --only fold_limit.lua
+
+Clean control (the unmodified runtime-next source):
+
+ROW D fold_limit.lua DIVERGE line 1 ref=e10000 key ERR str:[/workspace/EigenLua/corpus/D/fold_limit. cand=e10000 key ERR str:[/workspace/EigenLua/corpus/D/fold_limit.
+SUMMARY S=0/0 D=0/1 fail=0 diverge=1 hang=0 crash=0 unsupported=0 examined=1 assert=n/a
+
+With the plant, the row that turns MATCH is:
+
+ROW D fold_limit.lua MATCH rc=0
+SUMMARY S=0/0 D=1/1 fail=0 diverge=0 hang=0 crash=0 unsupported=0 examined=1 assert=n/a
+
+The plant was restored immediately after this run and is not part of the diff.
