@@ -77,8 +77,8 @@ its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to 
     turns `sweep_intarg_0` red.
   - The Codex review of `7907d1d` found that a folded constant key crashed the compiler: `t[1 >> 0x8000000000000000]`
     negated the shift count with `0 - bi`, which traps on mininteger. `em_rawarith` now negates with
-    `i64_wrapping_sub`, as `luaV_shiftr` does. The compiler folds constant arithmetic on three paths no row reached: a
-    table key (named in an error), a call argument (its float tag, `em_floatargs`) and the right operand of `x - k`
+    `i64_wrapping_sub`, as `luaV_shiftr` does. The compiler folds constant arithmetic on three paths: a table key
+    (named in an error), a call argument (its float tag, `em_floatargs`) and the right operand of `x - k`
     (`finishbinexpneg`); `print(1 >> 0x8000000000000000)` crashed the compiler through the second. The rows
     `sweep_arith_key_0`-`8` run 12 operators over 14 literals on all three paths; restoring `0 - bi` turns all nine
     red.
