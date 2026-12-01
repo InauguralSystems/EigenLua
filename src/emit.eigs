@@ -257,16 +257,51 @@ define em_floatargs(args) as:
     local i is 0
     for a in args:
         local k is em_folded_key of (a)
-        if k != null and k[0] == "float":
+        if (k != null and k[0] == "float") or (k == null and em_numeric_kind of (a) == "float"):
             append of [tags, str of i]
         i is i + 1
     if len of tags == 1:
         return ""
     return join of [tags, ","]
 
+# Result subtype for an all-numeric constant expression, including an
+# expression constfolding deliberately leaves for runtime (lcode.c:1340,
+# 1347-1350).  Call metadata still needs that runtime result's TValue tag.
+define em_numeric_kind(e) as:
+    if e.k == "Num":
+        if e.fl:
+            return "float"
+        return "int"
+    if e.k == "Paren":
+        return em_numeric_kind of (e.e)
+    if e.k == "Name" and e.var != null and e.var.attr == "const" and e.var.cinit != null:
+        return em_numeric_kind of (e.var.cinit)
+    if e.k == "Un" and (e.op == "-" or e.op == "~"):
+        local ak is em_numeric_kind of (e.a)
+        if ak == null:
+            return null
+        if e.op == "~":
+            return "int"
+        return ak
+    if e.k == "Bin":
+        local ak is em_numeric_kind of (e.a)
+        local bk is em_numeric_kind of (e.b)
+        if ak == null or bk == null:
+            return null
+        if e.op == "&" or e.op == "|" or e.op == "~" or e.op == "<<" or e.op == ">>":
+            return "int"
+        if e.op == "/" or e.op == "^" or ak == "float" or bk == "float":
+            return "float"
+        return "int"
+    return null
+
 # Lua's variable description for an operand, as in its error messages.
 define em_desc(E, e) as:
     if e.k == "Name":
+        # A <const> numeral is an immediate/constant operand, not a named
+        # register, even when lcode.c:1340 refuses to fold its parent.
+        if e.var != null and e.var.attr == "const" and e.var.cinit != null and em_folded_key of (e) != null:
+            return ""
         if e.var == null:
             return "global '" + e.n + "'"
         if e.var.fn.id != E.fn.id:
@@ -405,9 +440,8 @@ define em_rawarith(op, a, b) as:
         return ["float", v]
     return ["int", v]
 
-# lcode.c constfolding, including validop's refusal rules.  Integer overflow
-# beyond EigenScript's exact range stays unfolded (the documented no-int64
-# gap); floating NaN and both signs of floating zero also stay unfolded.
+# lcode.c constfolding, including validop's refusal rules.  Floating NaN and
+# both signs of floating zero stay unfolded.
 # The returned tag preserves Lua's integer/float subtype because only an
 # integer in OP_GETI's byte-sized range receives the "integer index" name.
 define em_folded_key(e) as:
@@ -423,28 +457,32 @@ define em_folded_key(e) as:
         return em_folded_key of (e.var.cinit)
     if e.k == "Un" and (e.op == "-" or e.op == "~"):
         local a is em_folded_key of (e.a)
+        # lcode.c:1340 refuses an operand that is not a numeral.
         if a == null or a[0] == "str":
             return null
         local uop is "~u"
         if e.op == "-":
             uop is "-u"
         local uv is em_rawarith of [uop, a, null]
+        # lcode.c:1321-1324 refuse a failed integer conversion for bitwise ops;
+        # lcode.c:1347-1350 refuse a NaN or zero floating result.
         if uv == null or (uv[0] == "float" and (uv[1] != uv[1] or uv[1] == 0)):
             return null
         return uv
     if e.k == "Bin":
         local a is em_folded_key of (e.a)
         local b is em_folded_key of (e.b)
+        # lcode.c:1340 refuses an operand that is not a numeral.
         if a == null or b == null or a[0] == "str" or b[0] == "str":
             return null
         local r is em_rawarith of [e.op, a, b]
+        # lcode.c:1321-1324 refuse a failed integer conversion for bitwise ops;
+        # lcode.c:1326-1327 refuse division, integer division, or modulo by 0;
+        # lcode.c:1347-1350 refuse the NaN from an invalid real power.
         if r == null:
             return null
         local v is r[1]
-        # All integer values EigenScript can represent exactly are safely
-        # inside Lua's int64 range.  Reject rounded arithmetic as overflow.
-        if r[0] == "int" and (v > 9007199254740991 or v < -9007199254740991):
-            return null
+        # lcode.c:1347-1350 refuse a NaN or zero floating result.
         if r[0] == "float" and (v != v or v == 0):
             return null
         return r
