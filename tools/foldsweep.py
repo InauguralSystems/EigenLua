@@ -20,6 +20,33 @@ LITERALS = [
 BINARY = ["+", "-", "*", "/", "//", "%", "^", "&", "|", "~", "<<", ">>"]
 UNARY = ["-", "~"]
 
+# These are deliberately not random.  They make the grammar's structural bar
+# executable even if the seeded population happens not to draw one class.
+SHAPE_WITNESSES = [
+    ("((cmin + c53) << 1)", "int", "left-nonleaf/right-leaf"),
+    ("(1 + ((cmax ~ cmin) & c53))", "int", "left-leaf/right-nonleaf"),
+    ("((c1 + c52) + ((cmax ~ cmin) & c53))", "int", "unequal-nonleaf"),
+    ("((c1 + c52) + (cmax ~ cmin))", "int", "balanced-binary"),
+]
+
+# One expression for every em_folded_key refusal.  statement() sends every
+# witness through em_desc (a folded index key), em_floatargs (a call argument),
+# and the x-k subtraction path.  Separate labels make this an auditable oracle,
+# rather than an inference from the occurrence of an operator in random text.
+REFUSAL_WITNESSES = [
+    ("bitwise-conversion", "(cfh & c1)", "int"),
+    ("division-zero", "(c1 / c0)", "float"),
+    ("idiv-zero", "(c1 // c0)", "int"),
+    ("modulo-zero", "(c1 % c0)", "int"),
+    ("negative-base-power", "((-1) ^ cfh)", "float"),
+    ("null-child", "((c1 / c0) + c1)", "float"),
+    ("integer-outside-exact-range", "(c53 + c0)", "int"),
+    ("binary-float-nan", "((cfbig * cfbig) - (cfbig * cfbig))", "float"),
+    ("binary-float-positive-zero", "(cf0 + cf0)", "float"),
+    ("binary-float-negative-zero", "(cfn0 + cfn0)", "float"),
+    ("unary-float-zero", "(-(cf0))", "float"),
+]
+
 HEADER = """-- surface: tools/foldsweep.py %s (generated: do not edit; seed 7702)
 local mt, fmt = math.type, string.format
 local function R(v)
@@ -72,15 +99,29 @@ def make_expr(rng, depth, serial):
     # Force every unary operator as well as every binary operator into roots.
     roots = BINARY + UNARY
     op = roots[serial % len(roots)] if serial < len(roots) else rng.choice(roots)
-    a, ak = make_expr(rng, depth - 1, serial + 3)
+    # Draw the child depths separately.  Retain one depth-1 child so `depth`
+    # remains the actual tree depth, not merely an upper bound.
+    ad = rng.randrange(depth)
+    bd = rng.randrange(depth)
+    if max(ad, bd) != depth - 1:
+        if rng.randrange(2) == 0:
+            ad = depth - 1
+        else:
+            bd = depth - 1
+    a, ak = make_expr(rng, ad, serial + 3)
     if op in UNARY:
+        # Unary nodes alone determine their depth.
+        if ad != depth - 1:
+            a, ak = make_expr(rng, depth - 1, serial + 3)
         return "(%s(%s))" % (op, a), result_kind(op, ak)
-    b, bk = make_expr(rng, depth - 1, serial + 11)
+    b, bk = make_expr(rng, bd, serial + 11)
     return "((%s) %s (%s))" % (a, op, b), result_kind(op, ak, bk)
 
 
-def statement(i, expr, kind):
+def statement(i, expr, kind, label=None):
     tag = "e%04d" % i
+    if label is not None:
+        tag += " " + label
     lines = [
         'P("%s key", function() local t = {}; return t[%s].x end)' % (tag, expr),
         'P("%s call", function() return math.type(%s), (%s) end)' % (tag, expr, expr),
@@ -97,6 +138,10 @@ def files():
     buckets = [[] for _ in range(ROWS)]
     for i in range(ROWS * PER_ROW):
         depth = 2 + (i % 3)
+        if i < len(SHAPE_WITNESSES):
+            expr, kind, label = SHAPE_WITNESSES[i]
+            buckets[i % ROWS].append(statement(i, expr, kind, "shape:" + label))
+            continue
         expr, kind = make_expr(rng, depth, i)
         buckets[i % ROWS].append(statement(i, expr, kind))
     for n, body in enumerate(buckets):
@@ -112,8 +157,42 @@ def files():
     name = "fold_limit.lua"
     yield name, HEADER % name + "\n".join(body) + "\n"
 
+    body = []
+    for i, (label, expr, kind) in enumerate(REFUSAL_WITNESSES):
+        body.append(statement(20000 + i, expr, kind, "refusal:" + label))
+    name = "fold_refusals.lua"
+    yield name, HEADER % name + "\n".join(body) + "\n"
+
+
+def audit():
+    shape_labels = {label for _, _, label in SHAPE_WITNESSES}
+    required_shapes = {"left-nonleaf/right-leaf", "left-leaf/right-nonleaf",
+                       "unequal-nonleaf", "balanced-binary"}
+    if shape_labels != required_shapes:
+        raise AssertionError("structural coverage is incomplete")
+    refusal_labels = {label for label, _, _ in REFUSAL_WITNESSES}
+    required_refusals = {
+        "bitwise-conversion", "division-zero", "idiv-zero", "modulo-zero",
+        "negative-base-power", "null-child", "integer-outside-exact-range",
+        "binary-float-nan", "binary-float-positive-zero",
+        "binary-float-negative-zero", "unary-float-zero",
+    }
+    if refusal_labels != required_refusals:
+        raise AssertionError("refusal coverage is incomplete")
+    consumers = ("key", "call", "sub-n0", "sub-5")
+    for label, expr, kind in REFUSAL_WITNESSES:
+        text = statement(0, expr, kind, "refusal:" + label)
+        if not all(('refusal:%s %s"' % (label, consumer)) in text
+                   for consumer in consumers):
+            raise AssertionError("consumer coverage missing for " + label)
+    print("PASS fold coverage: %d structural classes; %d refusals x %d consumers" %
+          (len(required_shapes), len(required_refusals), len(consumers)))
+
 
 def main():
+    if sys.argv[1:] == ["--audit"]:
+        audit()
+        return 0
     if sys.argv[1:] == ["--list"]:
         for name, _ in files(): print(name)
         return 0

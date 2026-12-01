@@ -7,16 +7,26 @@ Plant: remove only these two lines from em_folded_key in src/emit.eigs:
 
 Command:
 
-EIGENSCRIPT=/tmp/EigenScript/src/eigenscript tools/grade.sh --candidate "$PWD/bin/eigenlua" --tier D --only fold_limit.lua
+EIGENSCRIPT=/tmp/eigenscript-77/src/eigenscript tools/grade.sh --candidate "$PWD/bin/eigenlua" --tier D --only fold_0.lua,fold_1.lua,fold_2.lua,fold_3.lua,fold_limit.lua,fold_refusals.lua
 
 Clean control (the unmodified runtime-next source):
 
+ROW D fold_0.lua DIVERGE line 46 ref=e0044 key ERR str:[/workspace/EigenLua/corpus/D/fold_0.lua:7 cand=e0044 key ERR str:[/workspace/EigenLua/corpus/D/fold_0.lua:7
+ROW D fold_1.lua DIVERGE line 22 ref=e0017 next ERR str:[invalid key to 'next'] cand=e0017 next OK float:2 int:20
+ROW D fold_2.lua DIVERGE line 27 ref=e0026 key ERR str:[/workspace/EigenLua/corpus/D/fold_2.lua:5 cand=e0026 key ERR str:[/workspace/EigenLua/corpus/D/fold_2.lua:5
+ROW D fold_3.lua DIVERGE line 35 ref=e0031 next ERR str:[invalid key to 'next'] cand=e0031 next OK float:2 int:20
 ROW D fold_limit.lua DIVERGE line 1 ref=e10000 key ERR str:[/workspace/EigenLua/corpus/D/fold_limit. cand=e10000 key ERR str:[/workspace/EigenLua/corpus/D/fold_limit.
-SUMMARY S=0/0 D=0/1 fail=0 diverge=1 hang=0 crash=0 unsupported=0 examined=1 assert=n/a
+ROW D fold_refusals.lua DIVERGE line 1 ref=e20000 refusal:bitwise-conversion key ERR str:[/workspace/Ei cand=e20000 refusal:bitwise-conversion key ERR str:[/workspace/Ei
+SUMMARY S=0/0 D=0/6 fail=0 diverge=6 hang=0 crash=0 unsupported=0 examined=6 assert=n/a
 
-With the plant, the row that turns MATCH is:
+With the plant, the only row that turns MATCH is:
 
+ROW D fold_0.lua DIVERGE line 68 ref=e0064 key ERR str:[/workspace/EigenLua/corpus/D/fold_0.lua:9 cand=e0064 key ERR str:[/workspace/EigenLua/corpus/D/fold_0.lua:9
+ROW D fold_1.lua DIVERGE line 121 ref=e0109 key ERR str:[/workspace/EigenLua/corpus/D/fold_1.lua:1 cand=e0109 key ERR str:[/workspace/EigenLua/corpus/D/fold_1.lua:1
+ROW D fold_2.lua DIVERGE line 27 ref=e0026 key ERR str:[/workspace/EigenLua/corpus/D/fold_2.lua:5 cand=e0026 key ERR str:[/workspace/EigenLua/corpus/D/fold_2.lua:5
+ROW D fold_3.lua DIVERGE line 35 ref=e0031 next ERR str:[invalid key to 'next'] cand=e0031 next OK float:2 int:20
 ROW D fold_limit.lua MATCH rc=0
-SUMMARY S=0/0 D=1/1 fail=0 diverge=0 hang=0 crash=0 unsupported=0 examined=1 assert=n/a
+ROW D fold_refusals.lua DIVERGE line 1 ref=e20000 refusal:bitwise-conversion key ERR str:[/workspace/Ei cand=e20000 refusal:bitwise-conversion key ERR str:[/workspace/Ei
+SUMMARY S=0/0 D=1/6 fail=0 diverge=5 hang=0 crash=0 unsupported=0 examined=6 assert=n/a
 
 The plant was restored immediately after this run and is not part of the diff.

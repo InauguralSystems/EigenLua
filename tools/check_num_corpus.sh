@@ -31,6 +31,7 @@ echo "PASS number sweep is reproducible ($n files)"
 # row may be absent and no fold_*.lua may survive after the generator drops it.
 fold=$(mktemp -d "${TMPDIR:-/tmp}/eigenlua-fold.XXXXXX") || exit 2
 trap 'rm -f "$tmp" "$tmp.with-header"; rm -rf "$sweep" "$fold"' EXIT HUP INT TERM
+python3 "$ROOT/tools/foldsweep.py" --audit || exit 1
 python3 "$ROOT/tools/foldsweep.py" "$fold" || exit 1
 want=$(cd "$fold" && printf '%s\n' fold_*.lua | sort)
 have=$(cd "$ROOT/corpus/D" && printf '%s\n' fold_*.lua | sort)

@@ -238,3 +238,4 @@ fold_1.lua unspecified-audit: ok
 fold_2.lua unspecified-audit: ok
 fold_3.lua unspecified-audit: ok
 fold_limit.lua unspecified-audit: ok
+fold_refusals.lua unspecified-audit: ok
