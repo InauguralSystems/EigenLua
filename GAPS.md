@@ -13,7 +13,7 @@ Every ledger entry is exactly one of:
 
 ## Gaps standing on EigenScript v0.48.0
 
-`gaps/nan-sign.eigs` records that scalar arithmetic, negation and `f64_from_bits` all canonicalize NaNs, so a NaN's sign does not survive the direct value mapping. The sign of NaN is unspecified behavior (below), so no graded line is charged to it: the number sweep prints a NaN's text rendering as a marker. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
+`gaps/nan-sign.eigs` records that scalar arithmetic, negation and `f64_from_bits` all canonicalize NaNs, so a NaN's sign does not survive the direct value mapping. The sign of NaN is unspecified behavior (below), so no graded line is charged to it: the number sweep prints the sign slot of a NaN's text rendering as `?`. `float-sign` is closed because documented `f64_bits` observes the sign and multiplication by `-1.0` constructs negative zero. The historical `no-int64`, `int64-for-count`, `no-float-subtype`, and `no-nonfinite` programs are retained as closed-history reproducers, with current output in `LEDGER.md`.
 
 `gaps/log-base.eigs` records class E: the pinned VM exposes natural `log`,
 and its stdlib `log2`/`log10` use a ratio plus an exact-power correction.
@@ -163,7 +163,7 @@ the progress lines catch a late exit, and the floor catches an early one.
 every program prints numbers, and a guest that prints them differently from `lua` is useless in practice. Tier D's
 `num_print.lua` therefore pins PUC-Rio's rule: `%.14g`, with `.0` appended to integral floats. It also covers
 `inf`/`-inf`/`-0.0`, `2^53`, `2^63` and `math.pi`. The sign of NaN is NOT graded, since C prints `nan` or `-nan`;
-NaN is checked only through `0/0 ~= 0/0`, and the number sweep prints a NaN's text rendering as a marker.
+NaN is checked only through `0/0 ~= 0/0`, and the number sweep prints the sign slot of a NaN's rendering as `?`.
 
 Randomness that IS specified is graded exactly. The 5.4 manual specifies xoshiro256**, its seeding, and its float
 and range mapping, so `rng_xoshiro.lua` in Tier D requires the candidate's `math.random` to be bit-exact.

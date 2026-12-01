@@ -23,13 +23,26 @@ end
 -- class"), and C prints it in a NaN's rendering ("-nan", "+NAN"), where the
 -- sign also moves the padding. So the rows that render a value as text
 -- (string.format, tostring, concatenation, table.concat) use shown, which is
--- given the argument: when that VALUE is a NaN, each run of spaces and signs
--- around a "nan" (any case), with the spaces after it, prints as <nan> with
--- the letters kept. Everything else stays exact: the case, zero padding, a
+-- given the argument: when that VALUE is a NaN, the one character slot of
+-- its sign prints as "?" (see nansign). Everything else stays exact: the
+-- field width, the case, zero padding, a
 -- "(0/0)" from %q, numbers (R spells every NaN "float:nan") and error
 -- messages. A precision on %s cuts the signed text itself ("-n" against
 -- "na"), so that row (cut=true) prints its string as a marker.
-local function nansign(s) return (s:gsub("[ +%-]*([nN][aA][nN]) *", "<%1>")) end
+local function nansign(s)
+  -- The sign takes one character slot, and the field width does not depend
+  -- on it. So the slot prints "?": a sign before the nan; else the pad space
+  -- before it (right-justified, or the ' ' flag); else the pad space after
+  -- it (left-justified); else an added "?" (no width, where both spellings
+  -- grow by one).
+  local r, k = s:gsub("[+-]([nN][aA][nN])", "?%1")
+  if k > 0 then return r end
+  r, k = s:gsub(" ([nN][aA][nN])", "?%1", 1)
+  if k > 0 then return r end
+  r, k = s:gsub("([nN][aA][nN]) ", "?%1", 1)
+  if k > 0 then return r end
+  return (s:gsub("([nN][aA][nN])", "?%1"))
+end
 local function SN(cut, ok, ...)
   if not ok then return "ERR " .. tostring((...)) end
   local n = select("#", ...)
@@ -107,6 +120,22 @@ for _, f in ipairs(PF) do
   for _, i in ipairs(UBI) do show("unpack(" .. f .. ",UB" .. i .. ")", pcall(string.unpack, f, UB[i])) end
 end
 for _, f in ipairs(PF) do show("packsize(" .. f .. ")", pcall(string.packsize, f)) end
+-- Double and float bytes of values whose encoding holds no NUL byte, so the
+-- encoders (str_pack Kdouble, Kfloat) are compared byte for byte here.
+local DV = {{"0.1", 0.1}, {"-0.1", -0.1}, {"1/3", 1/3}, {"-1/3", -1/3}, {"0.3", 0.3},
+  {"-1.7976931348623157e308", -1.7976931348623157e308}, {"inf-ish 1.7e308", 1.7e308},
+  {"-2.2250738585072e-308", -2.2250738585072e-308}, {"0.7", 0.7}, {"-123.456", -123.456}}
+local DVF = {DV[1], DV[2], DV[3], DV[4], DV[5], DV[9], DV[10]}  -- float32 holds these with no zero byte
+for _, f in ipairs({"<d", ">d", "=d", "<n", ">n", "<f", ">f"}) do
+  for _, p in ipairs(f:find("f") and DVF or DV) do
+    local ok, s = pcall(string.pack, f, p[2])
+    if ok then
+      print("packd(" .. f .. "," .. p[1] .. ")", hex(s), S(pcall(string.unpack, f, s)))
+    else
+      print("packd(" .. f .. "," .. p[1] .. ")", "ERR " .. tostring(s))
+    end
+  end
+end
 -- Whether each pack succeeds, without its bytes (NUL-safe): a correct result
 -- may hold a NUL byte, which no EigenScript string can, so only success or the
 -- error text is compared here; the bytes are in sweep_nul_0.lua.

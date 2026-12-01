@@ -54,8 +54,9 @@ its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to 
   each commit names; `files=44 kept=78289 fixed=772 regressed=0`.
 - **Round 2, after a blind review:**
   - **Class C was a defect of the sweep.** The sign of NaN is unspecified (GAPS.md), and the sweep printed C's
-    `-nan`/`nan`. Rows that render a NaN argument as text now print each run of spaces and signs around its `nan` as
-    `<nan>`, letters kept; the case, zero padding, `%q`'s `(0/0)`, numbers and error messages stay exact. The rows
+    `-nan`/`nan`. Rows that render a NaN argument as text now print the one character slot of its sign as `?`
+    (round 3: round 2's mask hid the field width too); the width, the case, zero padding, `%q`'s `(0/0)`, numbers
+    and error messages stay exact. The rows
     `number_arith2`, `number_runtime_review4`, `format_nonfinite_zero` and `math_fmod_ult_reverse` printed a NaN's
     sign too, and now do not.
   - **Class I-pack was not a runtime gap.** `f64_bits` gives a double's bits, infinities and NaNs included, so
@@ -63,7 +64,17 @@ its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to 
   - **Class K was repaired at one call site.** `lr_checkint` now returns an integer for every caller, as
     `luaL_checkinteger` does, so `string.find`, `string.match`, `string.gmatch`, `utf8.offset` and the rest give
     integer positions for an integral float argument. The new row `sweep_intarg_0.lua` passes integral floats,
-    numeric strings and non-integral values to every integer parameter of the library.
+    numeric strings and non-integral values to the integer parameters listed in `tools/numsweep.py` (`INT_CALLS`).
+- **Round 3, after the second blind review:**
+  - `lr_checkint`'s integer made a float -2^63 reach `lr_u8_posrelat`, whose `0 - pos` overflows on mininteger
+    (`utf8.codepoint("abc", -2^63)` raised `integer overflow in '-'`). It now tests `pos < 0 - n`, as
+    `lutf8lib.c` `u_posrelat`'s unsigned comparison never overflows. `INT_ARGS` gains mininteger, -2^63,
+    maxinteger and 2^62, in float and string spellings.
+  - The double encoder had no row that showed its bytes. `sweep_pack_0` now packs ten doubles (and seven
+    floats) whose bytes hold no NUL, in `<d`, `>d`, `=d`, `<n`, `>n`, `<f` and `>f`: 64 byte rows.
+  - Checked before the review: a plant that clears every double's sign bit turns `sweep_pack_0` red; one that
+    drops a NaN's field width turns the five `sweep_format` rows red; one that restores the old `0 - pos` test
+    turns `sweep_intarg_0` red.
 - **Now:** six sweep rows diverge. `sweep_math_0` to `sweep_math_4` are class E (`log-base.eigs`, EigenScript#2624:
   no `log2`/`log10` builtin, and the ratio of natural logarithms is one ULP off for `log2(3)` and gives
   `math.log(1000, 10)` = 2.9999999999999996 where Lua gives 3). `sweep_nul_0` is `nul-in-string`, at line 1.
@@ -307,7 +318,7 @@ each remaining row is recorded from the grade below.
 | sweep_math_2.lua | line 1818 ref=math.log(s" 3 ",2) (float:1.5849625007211561) cand=math.log(s" 3 ",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
 | sweep_math_3.lua | line 1707 ref=math.log(3.0,2) (float:1.5849625007211561) cand=math.log(3.0,2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
 | sweep_math_4.lua | line 1818 ref=math.log(s"3.0",2) (float:1.5849625007211561) cand=math.log(s"3.0",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
-| sweep_nul_0.lua | line 1 ref=pack(i1,0) 00 (int:0 int:2) cand=pack(i1,0)  ERR bad argument #2 to 'string.unpack' (data str | EigenScript gap | `nul-in-string` at the first difference; later six I-pack refusals also remain (see the sweep caveat). |
+| sweep_nul_0.lua | line 1 ref=pack(i1,0) 00 (int:0 int:2) cand=pack(i1,0)  ERR bad argument #2 to 'string.unpack' (data str | EigenScript gap | `nul-in-string` at the first difference. |
 
 ## Front-end bugs fixed in round 3
 
