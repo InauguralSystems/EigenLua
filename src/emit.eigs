@@ -356,7 +356,9 @@ define em_rawarith(op, a, b) as:
             return ["int", bit_xor of [ai, bi]]
         if op == "<<":
             return ["int", em_shiftl of [ai, bi]]
-        return ["int", em_shiftl of [ai, 0 - bi]]
+        # lvm.c luaV_shiftr is luaV_shiftl(x, intop(-, 0, y)): a wrapping
+        # negation, so a mininteger count is a left shift by mininteger (0).
+        return ["int", em_shiftl of [ai, i64_wrapping_sub of [0, bi]]]
     local fl is a[0] == "float" or (b != null and b[0] == "float")
     if op == "/" or op == "^":
         fl is true

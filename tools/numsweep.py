@@ -523,6 +523,29 @@ end''')
     return out
 
 
+KEY_LITS = [("0", "0"), ("1", "1"), ("-1", "-1"), ("63", "63"), ("64", "64"), ("-64", "-64"), ("3", "3"),
+            ("0x7fff..", "0x7fffffffffffffff"), ("0x8000..", "0x8000000000000000"), ("0xffff..", "0xffffffffffffffff"),
+            ("2^53+1", "9007199254740993"), ("1.5", "1.5"), ("-0.0", "-0.0"), ("2.0", "2.0")]
+KEY_OPS = ["+", "-", "*", "//", "%", "&", "|", "~", "<<", ">>", "/", "^"]
+
+
+def fam_arith_key():
+    # The compiler folds a constant key (lcode.c constfolding; EigenLua's
+    # em_folded_key) and names it in an error ("field '...'", "integer
+    # index"), so literal arithmetic as a table key reaches a code path the
+    # plain-expression rows do not: t[A op B] is read, then indexed through.
+    out = []
+    for op in KEY_OPS:
+        for la, ea in KEY_LITS:
+            for lb, eb in KEY_LITS:
+                out.append("show(%s, pcall(function() local t = {} return t[%s %s %s].x end))"
+                           % (lua_str("K " + la + " " + op + " " + lb), ea, op, eb))
+    for la, ea in KEY_LITS:
+        out.append("show(%s, pcall(function() local t = {} return t[-(%s)].x end))" % (lua_str("K -" + la), ea))
+        out.append("show(%s, pcall(function() local t = {} return t[~(%s)].x end))" % (lua_str("K ~" + la), ea))
+    return out
+
+
 def fam_loops():
     out = [vtable("LV", LOOP_VALS), vtable("LS", LOOP_STEPS)]
     out.append('''local function run(a, b, c)
@@ -597,7 +620,7 @@ end''')
 # independent statements, sliced in Python; the others slice their outer loop
 # at run time through mine(i).
 FAMILIES = [("math", fam_math, 5, False), ("tonumber", fam_tonumber, 1, False), ("format", fam_format, 5, False),
-            ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("arith_vl", fam_arith_vl, 4, False), ("pack", fam_pack, 1, False),
+            ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("arith_vl", fam_arith_vl, 4, False), ("arith_key", fam_arith_key, 3, True), ("pack", fam_pack, 1, False),
             ("loops", fam_loops, 5, False), ("loops_lit", fam_loops_lit, 3, True), ("misc", fam_misc, 1, False), ("intarg", fam_intarg, 1, False),
             ("nul", fam_nul, 1, False)]
 

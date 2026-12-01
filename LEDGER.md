@@ -75,6 +75,10 @@ its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to 
   - Checked before the review: a plant that clears every double's sign bit turns `sweep_pack_0` red; one that
     drops a NaN's field width turns the five `sweep_format` rows red; one that restores the old `0 - pos` test
     turns `sweep_intarg_0` red.
+  - The Codex review of `7907d1d` found that a folded constant key crashed the compiler: `t[1 >> 0x8000000000000000]`
+    negated the shift count with `0 - bi`, which traps on mininteger. `em_rawarith` now negates with
+    `i64_wrapping_sub`, as `luaV_shiftr` does. Folding happens only in key and error-name contexts, which no row used:
+    the new rows `sweep_arith_key_0`-`2` index through literal arithmetic, and restoring `0 - bi` turns all three red.
 - **Now:** six sweep rows diverge. `sweep_math_0` to `sweep_math_4` are class E (`log-base.eigs`, EigenScript#2624:
   no `log2`/`log10` builtin, and the ratio of natural logarithms is one ULP off for `log2(3)` and gives
   `math.log(1000, 10)` = 2.9999999999999996 where Lua gives 3). `sweep_nul_0` is `nul-in-string`, at line 1.
