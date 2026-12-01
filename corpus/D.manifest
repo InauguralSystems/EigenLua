@@ -212,6 +212,15 @@ sweep_arith_vl_0.lua unspecified-audit: ok
 sweep_arith_vl_1.lua unspecified-audit: ok
 sweep_arith_vl_2.lua unspecified-audit: ok
 sweep_arith_vl_3.lua unspecified-audit: ok
+sweep_arith_key_0.lua unspecified-audit: ok
+sweep_arith_key_1.lua unspecified-audit: ok
+sweep_arith_key_2.lua unspecified-audit: ok
+sweep_arith_key_3.lua unspecified-audit: ok
+sweep_arith_key_4.lua unspecified-audit: ok
+sweep_arith_key_5.lua unspecified-audit: ok
+sweep_arith_key_6.lua unspecified-audit: ok
+sweep_arith_key_7.lua unspecified-audit: ok
+sweep_arith_key_8.lua unspecified-audit: ok
 sweep_pack_0.lua unspecified-audit: ok
 sweep_loops_0.lua unspecified-audit: ok
 sweep_loops_1.lua unspecified-audit: ok

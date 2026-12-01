@@ -5,7 +5,7 @@ failure tables below preserve historical measurements; the number-layer measurem
 
 - **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-3`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
-- **Current grade:** the full line is CI's on the pushed head (round 2: D=210/223 expected, with 13 DIVERGE rows).
+- **Current grade:** the full line is CI's on the pushed head; 232 D rows, 13 of them DIVERGE, are expected.
   Round 1's CI run 46531292233 on `56e7e9b` printed
   `SUMMARY S=3/23 D=208/222 fail=15 diverge=14 hang=1 crash=0 unsupported=4 examined=245 assert=trusted`. On the
   2-core dev box `cstack.lua` and `gc.lua` time out (rc=124), on the base `c39c7bb` too; CI's runner does not.
@@ -45,7 +45,7 @@ historical measurements.
 
 ## Differential number sweep (EigenLua#77, after the written stop)
 
-`tools/numsweep.py` writes 45 tier D rows (`corpus/D/sweep_*.lua`): every number entry point of the library, crossed
+`tools/numsweep.py` writes 54 tier D rows (`corpus/D/sweep_*.lua`): every number entry point of the library, crossed
 with integer, float, numeric-string, hex, signed-zero, infinite, NaN and non-number values, each result printed with
 its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to the tool, both ways.
 
@@ -68,8 +68,8 @@ its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to 
 - **Round 3, after the second blind review:**
   - `lr_checkint`'s integer made a float -2^63 reach `lr_u8_posrelat`, whose `0 - pos` overflows on mininteger
     (`utf8.codepoint("abc", -2^63)` raised `integer overflow in '-'`). It now tests `pos < 0 - n`, as
-    `lutf8lib.c` `u_posrelat`'s unsigned comparison never overflows. `INT_ARGS` gains mininteger, -2^63,
-    maxinteger and 2^62, in float and string spellings.
+    `lutf8lib.c` `u_posrelat`'s unsigned comparison never overflows. `INT_ARGS` gains mininteger (as an
+    integer, the float -2^63 and two strings), maxinteger (as an integer) and 2^62 (as a float and a string).
   - The double encoder had no row that showed its bytes. `sweep_pack_0` now packs ten doubles (and seven
     floats) whose bytes hold no NUL, in `<d`, `>d`, `=d`, `<n`, `>n`, `<f` and `>f`: 64 byte rows.
   - Checked before the review: a plant that clears every double's sign bit turns `sweep_pack_0` red; one that
@@ -77,8 +77,14 @@ its kind and an exact rendering. `tools/check_num_corpus.sh` holds the files to 
     turns `sweep_intarg_0` red.
   - The Codex review of `7907d1d` found that a folded constant key crashed the compiler: `t[1 >> 0x8000000000000000]`
     negated the shift count with `0 - bi`, which traps on mininteger. `em_rawarith` now negates with
-    `i64_wrapping_sub`, as `luaV_shiftr` does. Folding happens only in key and error-name contexts, which no row used:
-    the new rows `sweep_arith_key_0`-`2` index through literal arithmetic, and restoring `0 - bi` turns all three red.
+    `i64_wrapping_sub`, as `luaV_shiftr` does. The compiler folds constant arithmetic on three paths no row reached: a
+    table key (named in an error), a call argument (its float tag, `em_floatargs`) and the right operand of `x - k`
+    (`finishbinexpneg`); `print(1 >> 0x8000000000000000)` crashed the compiler through the second. The rows
+    `sweep_arith_key_0`-`8` run 12 operators over 14 literals on all three paths; restoring `0 - bi` turns all nine
+    red.
+- **After the third blind review** (no defect in the number layer; it verified the repairs and every plant): the
+  three key rows of `62cd901` had no line in `corpus/D.manifest`, so the grader stopped before grading (CI red), and
+  four sentences here were stale or false. Fixed with the rows above; the manifest lists all 54 sweep rows.
 - **Now:** six sweep rows diverge. `sweep_math_0` to `sweep_math_4` are class E (`log-base.eigs`, EigenScript#2624:
   no `log2`/`log10` builtin, and the ratio of natural logarithms is one ULP off for `log2(3)` and gives
   `math.log(1000, 10)` = 2.9999999999999996 where Lua gives 3). `sweep_nul_0` is `nul-in-string`, at line 1.
@@ -159,7 +165,7 @@ A row's class is the class of its **first failure**. Its first ten failures were
 | out of scope | 7 | 7 | 0 |
 | front-end bug (open) | 1 | 1 | 0 |
 | unspecified | 0 | 0 | 0 |
-| PASS / MATCH | 213 | 3 | 210 |
+| PASS / MATCH | 222 | 3 | 219 |
 
 **Scope of the "front-end bug (open)" row: graded rows only.** Its one row is
 `sort.lua`; the count says nothing about code the corpus does not reach, and

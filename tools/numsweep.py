@@ -530,16 +530,20 @@ KEY_OPS = ["+", "-", "*", "//", "%", "&", "|", "~", "<<", ">>", "/", "^"]
 
 
 def fam_arith_key():
-    # The compiler folds a constant key (lcode.c constfolding; EigenLua's
-    # em_folded_key) and names it in an error ("field '...'", "integer
-    # index"), so literal arithmetic as a table key reaches a code path the
-    # plain-expression rows do not: t[A op B] is read, then indexed through.
+    # The compiler folds constant arithmetic (lcode.c constfolding; EigenLua's
+    # em_rawarith) on three paths the plain-expression rows do not reach: a
+    # table key, which an error names ("field '...'", "integer index"); a
+    # call argument, whose float tag it keeps (em_floatargs); and the right
+    # operand of `x - k` (finishbinexpneg). Each pair runs all three.
     out = []
     for op in KEY_OPS:
         for la, ea in KEY_LITS:
             for lb, eb in KEY_LITS:
-                out.append("show(%s, pcall(function() local t = {} return t[%s %s %s].x end))"
-                           % (lua_str("K " + la + " " + op + " " + lb), ea, op, eb))
+                e = "%s %s %s" % (ea, op, eb)
+                lab = la + " " + op + " " + lb
+                out.append("show(%s, pcall(function() local t = {} return t[%s].x end))" % (lua_str("K " + lab), e))
+                out.append("show(%s, pcall(function() return math.type(%s), %s end))" % (lua_str("A " + lab), e, e))
+                out.append("show(%s, pcall(function() local y = 5 return y - (%s) end))" % (lua_str("S " + lab), e))
     for la, ea in KEY_LITS:
         out.append("show(%s, pcall(function() local t = {} return t[-(%s)].x end))" % (lua_str("K -" + la), ea))
         out.append("show(%s, pcall(function() local t = {} return t[~(%s)].x end))" % (lua_str("K ~" + la), ea))
@@ -620,7 +624,7 @@ end''')
 # independent statements, sliced in Python; the others slice their outer loop
 # at run time through mine(i).
 FAMILIES = [("math", fam_math, 5, False), ("tonumber", fam_tonumber, 1, False), ("format", fam_format, 5, False),
-            ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("arith_vl", fam_arith_vl, 4, False), ("arith_key", fam_arith_key, 3, True), ("pack", fam_pack, 1, False),
+            ("arith", fam_arith, 8, False), ("arith_lit", fam_arith_lit, 10, True), ("arith_vl", fam_arith_vl, 4, False), ("arith_key", fam_arith_key, 9, True), ("pack", fam_pack, 1, False),
             ("loops", fam_loops, 5, False), ("loops_lit", fam_loops_lit, 3, True), ("misc", fam_misc, 1, False), ("intarg", fam_intarg, 1, False),
             ("nul", fam_nul, 1, False)]
 

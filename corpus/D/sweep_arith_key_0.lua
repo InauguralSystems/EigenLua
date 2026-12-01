@@ -1,5 +1,5 @@
 -- surface: tools/numsweep.py sweep_arith_key_0.lua (generated: do not edit; rerun the tool)
-local NCH, CH = 3, 0
+local NCH, CH = 9, 0
 local function mine(i) return (i - 1) % NCH == CH end
 local mt, fmt, concat = math.type, string.format, table.concat
 local function R(v)
@@ -846,12 +846,6 @@ show("K 2.0 ^ -64", pcall(function() local t = {} return t[2.0 ^ -64].x end))
 show("K 2.0 ^ 0x8000..", pcall(function() local t = {} return t[2.0 ^ 0x8000000000000000].x end))
 show("K 2.0 ^ 1.5", pcall(function() local t = {} return t[2.0 ^ 1.5].x end))
 show("K -0", pcall(function() local t = {} return t[-(0)].x end))
-show("K ~1", pcall(function() local t = {} return t[~(1)].x end))
-show("K -63", pcall(function() local t = {} return t[-(63)].x end))
 show("K ~64", pcall(function() local t = {} return t[~(64)].x end))
-show("K -3", pcall(function() local t = {} return t[-(3)].x end))
-show("K ~0x7fff..", pcall(function() local t = {} return t[~(0x7fffffffffffffff)].x end))
 show("K -0xffff..", pcall(function() local t = {} return t[-(0xffffffffffffffff)].x end))
-show("K ~2^53+1", pcall(function() local t = {} return t[~(9007199254740993)].x end))
-show("K --0.0", pcall(function() local t = {} return t[-(-0.0)].x end))
 show("K ~2.0", pcall(function() local t = {} return t[~(2.0)].x end))
