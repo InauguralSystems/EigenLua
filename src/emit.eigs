@@ -511,9 +511,11 @@ define em_strlit(s) as:
     local i is 0
     loop while i < n:
         local c is s[i]
-        if c == "\\" or c == "\"" or c == "\n":
+        if c == "\\" or c == "\"" or c == "\n" or c == "\0":
             append of [parts, s[seg:i]]
-            if c == "\n":
+            if c == "\0":
+                append of [parts, "\\0"]
+            elif c == "\n":
                 append of [parts, "\\n"]
             else:
                 append of [parts, "\\" + c]
@@ -522,18 +524,6 @@ define em_strlit(s) as:
     append of [parts, s[seg:n]]
     append of [parts, "\""]
     return join of [parts, ""]
-
-# A string literal holding NUL bytes is built from its bytes with
-# str_from_bytes, the direct translation; EigenScript ends a string at its
-# first NUL (gaps/nul-in-string.eigs), so such a row diverges.
-define em_nulstr(e) as:
-    local s is e.v
-    local bs is []
-    for i in range of (len of s):
-        append of [bs, str of (ord of s[i])]
-    for p in e.z:
-        bs[p] is "0"
-    return "(str_from_bytes of (" + (em_listlit of (bs)) + "))"
 
 define em_numlit(E, v) as:
     # `num` accepts overflow spellings such as 1e400, but not the formatted
@@ -706,8 +696,6 @@ define em_expr(E, e) as:
             return "(i64_wrapping_sub of [-9223372036854775807, 1])"
         return em_numlit of [E, e.v]
     if k == "Str":
-        if e.z:
-            return em_nulstr of (e)
         return em_strlit of (e.v)
     if k == "Vararg":
         return "(lr_at of [V, 0])"

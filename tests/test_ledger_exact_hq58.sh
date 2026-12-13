@@ -50,7 +50,8 @@ awk 'NF && $1 !~ /^#/ && $1 != "operators:" {print $1}' "$ROOT/corpus/D.manifest
   | comm -23 - "$WORK/ledgered.names" | sed 's/^/ROW D /; s/$/ MATCH rc=0/' >"$WORK/match.rows"
 cat "$WORK/ledgered.rows" "$WORK/pass.rows" "$WORK/match.rows" >"$WORK/honest.rows"
 n_ledgered=$(grep -c . "$WORK/ledgered.rows")
-[[ $n_ledgered -ge 30 ]] || { echo "LEDGER_PLANTS HARNESS: only $n_ledgered ledger rows extracted" >&2; exit 2; }
+# The grade has 23 S rows and exactly five remaining D divergences.
+[[ $n_ledgered -eq 28 ]] || { echo "LEDGER_PLANTS HARNESS: expected 28 ledger rows, extracted $n_ledgered" >&2; exit 2; }
 
 examined=0 wrong=0
 # plant <name> <expected rc> <expected text in the checker's output, or ''>

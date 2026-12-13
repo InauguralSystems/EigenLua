@@ -3,9 +3,12 @@
 Every row of `tools/grade.sh --candidate bin/eigenlua --tier all` that is not PASS/MATCH, classified. The detailed
 failure tables below preserve historical measurements; the number-layer measurement below uses EigenScript v0.48.0.
 
-- **Runtime:** EigenScript v0.48.0 at pinned tag `phase2-consumers-3`. Older measurements below are explicitly historical.
+- **Runtime:** EigenScript v0.48.0 at consumer tag `phase2-consumers-5`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
-- **Current grade:** the full line is CI's on the pushed head; 238 D rows, 13 of them DIVERGE, are expected.
+- **Byte-string grade** on 2026-12-13 with `tools/grade.sh --candidate bin/eigenlua --tier all --ledger`
+  reached 6/23 Tier S and 233/238 Tier D. All eight former NUL divergences now match Lua.
+  The five remaining D differences are logarithm rounding. See the current verdict tables below.
+- **History.**
   Round 1's CI run 46531292233 on `56e7e9b` printed
   `SUMMARY S=3/23 D=208/222 fail=15 diverge=14 hang=1 crash=0 unsupported=4 examined=245 assert=trusted`. On the
   2-core dev box `cstack.lua` and `gc.lua` time out (rc=124), on the base `c39c7bb` too; CI's runner does not.
@@ -54,8 +57,9 @@ formerly passing row that no longer passes, even if other rows improved.
 |---|---|
 | `v0.48.0` | `2c75350d`, the last frontend pinned to that release |
 | `phase2-consumers-3` | `95d9a6fb`, the frontend for the new number model |
+| `phase2-consumers-5` | Current frontend, which requires byte strings and `ewrite` |
 
-These are paired grades. The current frontend on `v0.48.0` exits 4 while compiling
+These are paired grades. The number-model frontend on `v0.48.0` exits 4 while compiling
 `corpus/D/int_past53.lua` because the infinity check in `src/emit.eigs` evaluates
 `1.0 / 0`, which raises on that release. The old frontend contributes only its
 `bin/` and `src/` trees. Its older corpus never enters the comparison.
@@ -251,7 +255,7 @@ Other entries retain their historical 686d3b7d/v0.45.0 measurements (vm-op-cost'
 | `no-nonfinite.eigs` | **Closed in v0.48.0.** | `inf` / `inf` | None. |
 | `log-base.eigs` | Missing host libm base-log operations (class E; EigenScript#2624). | `[1.5849625007211563, 4609816855700290921]`; Lua math_log calls log2 and gets bits 4609816855700290920. The probe computes the ratio EigenLua uses; the VM has no log2 builtin. | D: sweep_math_0 through sweep_math_4 (5 differing lines). |
 | `nan-sign.eigs` | Scalar NaNs lose their IEEE sign. | `[9221120237041090560, 9221120237041090560, 9221120237041090560]` on `phase2-consumers-3`; three-line arithmetic/negation/constructor probe. | None: the sign of NaN is unspecified, so no graded line prints it. |
-| `nul-in-string.eigs` | Strings are NUL-terminated. | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | D: sweep_nul_0 (line 1), number_review_nul_pack, review2_kinds, str_byte_char_sub_rep, str_embedded_nul, str_len, utf8_lib, math_fmod_ult_reverse. S: literals, pm, strings, tpack, utf8, calls (313). |
+| `nul-in-string.eigs` | Closed on `phase2-consumers-5`. | `3`, then `1` | Historical failures appear in the earlier rounds. |
 | `call-depth.eigs` | 4093 VM frames, against Lua's 200000 levels; a Lua call costs three frames, so a program overflows at 1362 Lua levels (round 3 said about 5000 frames and two per call). | `{"kind": "limit", "message": "call stack overflow", "line": 18}` | S: calls (111), errors (553). |
 | `no-tail-calls.eigs` | No proper tail calls. | `{"kind": "limit", "message": "call stack overflow", "line": 13}` | S: calls (119, 122, 176). |
 | `no-weak-refs.eigs` | No weak references and no finalizers. | `[{"x": 1}]` (and `eigenscript --api` lists no weak/finalizer builtin) | S: closure (HANG), gengc, coroutine (417), gc. |
@@ -316,8 +320,8 @@ fails correctly.
 
 | row | verdict | count (ref) | class | first ten failures (line: class); round 3. Rows re-peeled in round 4 are in the section above |
 |---|---|---|---|---|
-| bitwise.lua | FAIL | 40 (1326) | EigenScript gap | Wrapping shift-count negation repairs the former 19-assert `integer overflow in -`; the row now reaches assertion 40 and stops because embedded-NUL numeric text is truncated (`nul-in-string`). |
-| calls.lua | FAIL | 28 (20114) | EigenScript gap | 119 TC (`deep(30000)`); 111 CD; 120 C; 122 TC; 123 C; 176 TC (tail calls through 100 `__call`s); 313 NUL; 314 OOS (`getinfo(f).source`); 331 OOS (`string.dump`); 332 C. |
+| bitwise.lua | **PASS** | 1326 | | Numeric conversion now sees the entire string. |
+| calls.lua | FAIL | 28 (20114) | EigenScript gap | 119 TC (`deep(30000)`); 111 CD; 120 C; 122 TC; 123 C; 176 TC (tail calls through 100 `__call`s); 314 OOS (`getinfo(f).source`); 331 OOS (`string.dump`); 332 C. |
 | closure.lua | HANG | none | EigenScript gap | 37 WK (`while x[1]` waits for a weak entry); round 5 diagnosis (EigenLua#7): the HANG is this loop, not speed: 100000 rounds with `collectgarbage()` leave the weak entry set (the reference clears it on the first), and with 37-40 blanked the file reaches 262 in under a second; 262 OOS (`upvalueid` of a C function); 265, 268, 270 OOS (`upvaluejoin`); 266, 271 C. Then it ends (exit 3 in a later `upvaluejoin`). |
 | constructs.lua | FAIL | 5374 (209484) | out of scope | 306 OOS (`getinfo(1, "n").name`). With that line blanked the rest of the file passes (209482 asserts, the 2 missing being the blanked line's) but takes 469 s, far past the row's budget (20 × the reference's seconds): about 200000 `load`s, at about 1.2 ms each through the EigenScript-hosted compiler. Round 5 (EigenLua#7): the time is attributed to the VM's per-operation cost (`gaps/vm-op-cost.eigs`: even a minimal front end needs about 534 us per chunk against the 300 us the budget allows), not a wrong answer. |
 | coroutine.lua | UNSUPPORTED | 107 (309) | out of scope | 349 OOS (`debug.sethook`); 352 C; 417 WK (`collectgarbage()` must clear a weak entry). Then it runs to the end (301 asserts). **Regressed at 2e8561f (#35) to FAIL at line 217 with 78 asserts: `coroutine.close` stopped at the first erroring `__close` handler (EigenLua#73). Fixed at the root by EigenLua#75 (4ec936d); the row is UNSUPPORTED 107 again, so the values here were kept, never lowered, and `--ledger` holds them exactly.** Round 2's first failure, line 238 (`getinfo(2).what` inside `__close` during unwinding), was a front-end bug, not out of scope as round 2 filed it; it is fixed. |
@@ -328,41 +332,31 @@ fails correctly.
 | gc.lua | FAIL | 5010 (5169) | out of scope | 194 OOS (`gcinfo`); 201 OOS (`collectgarbage("step")`); 217 OOS (waits for `gcinfo()` to grow: a hang); 261 WK; 262 C; 277 WK; 278 C; 293 WK; 298 C; 301 WK. |
 | gengc.lua | FAIL | 18 (19) | EigenScript gap | 122 WK. Then it runs to the end. |
 | goto.lua | **PASS** | 65 | | |
-| literals.lua | FAIL | 1 (877) | EigenScript gap | 11 NUL (a chunk holding `'a\0a'`); 12 C; 27 NUL; 126 NUL (`string.char(0)` is empty); 225-228 now hold (round 5: `%p` names the string value); 230 `no-string-identity` (an equal string built by concatenation must have its own address). Line 252 (`"\n\r"` counted as two line breaks) was a front-end bug, fixed. Then it runs to the end. |
+| literals.lua | UNSUPPORTED | 119 (895) | out of scope | The scanner accepts zeroes in source literals and dynamic loads. At line 125, byte 27 selects the unsupported binary chunk loader. |
 | locals.lua | FAIL | 2606 (2735) | out of scope | Exact int64 formatting and wrapping arithmetic now pass the loop at lines 88-104; the remaining first failure is `debug.getinfo` naming in the `__close` tests. |
-| math.lua | FAIL | 634 (floor 28098) | EigenScript gap | The reachable integer-subtraction boundary now wraps explicitly; the first failure is now the result kind of `math.modf(3)` at line 106. |
+| math.lua | FAIL | 634 (variable count) | EigenScript gap | Integer addition overflows at line 973. The measured count was 56592. Keep the previous minimum because the random test contributes a variable number of assertions. |
 | nextvar.lua | FAIL | 210 (floor 8868) | EigenScript gap | 77 I64 (`next` from maxinteger); 78, 79 C; 534 I64 (`__len` returns maxinteger); 536 C; 624 FLT; 635 I64 (a loop from maxinteger); 682 I64. Round 4: the loops over `maxi`/`mini` now end and the row runs to its end (section above). |
-| pm.lua | FAIL | 4 (395) | EigenScript gap | 27, 29, 31, 33, 35 NUL; 61 NUL (`utf8.charpattern` holds a NUL). With `utf8.charpattern` replaced by a NUL-free pattern: 118 NUL; 119, 120 C (the `f1` helper's line was blanked); 131 NUL (`abc` is cut at its NUL). |
+| pm.lua | FAIL | 395 (395) | front-end difference | Line 436 expects distinct %p identities after a substitution produces equal long strings. |
 | sort.lua | FAIL | 20 (258507) | front-end difference | Unsigned-equivalent endpoint counting repairs line 54 and reaches 20 assertions; a later endpoint still raises `integer overflow in '+'` and remains to repair. |
-| strings.lua | FAIL | 3 (332) | EigenScript gap | 22, 23, 24, 25, 27, 29, 30, 33 NUL; 51 I64; 53 NUL. |
-| tpack.lua | FAIL | 6 (471) | EigenScript gap | 51, 53, 54, 55 NUL (packed bytes hold zeros); 68, 69, 70 NUL; 75 I64 (a hex literal that wraps mod 2^64); 76, 77 C. Line 63 (`unpack("i7", ...)` of -1 gave 0) was a front-end bug, fixed. |
-| utf8.lua | FAIL | 61 (1193) | EigenScript gap | 57, 83 NUL (`utf8.charpattern`); 85, 87, 89, 90 C; 42, 51, 52 NUL (`check` of strings with U+0000, lines 218 and 236); 80 C. With `utf8.charpattern` replaced and those two checks blanked, the whole file passes (871 asserts). |
+| strings.lua | FAIL | 155 (337) | front-end difference | Line 194 expects distinct %p identities for long strings with identical bytes. |
+| tpack.lua | **PASS** | 471 | | Zero-terminated fields use byte offsets. Packed zeros now survive. |
+| utf8.lua | **PASS** | 1193 | | U+0000 survives charpattern, encoding and decoding. |
 | vararg.lua | **PASS** | 80 | | |
 | verybig.lua | UNSUPPORTED | 5 | out of scope | 141 OOS (`os.tmpname`); 147 OOS (`io.close`); 148 OOS (`dofile` of the file); 149 OOS (`os.remove`). Then it runs to the end. |
 
-## Tier D: DIVERGE (13 rows)
+## Tier D: DIVERGE (5 rows)
 
-The seven pre-sweep rows retain the `nul-in-string` EigenScript gap. Integer-kind decimal
-formatting and wrapping arithmetic moved `int_maxinteger.lua`,
-`int_past53.lua`, `int_wrap.lua`, and `rng_xoshiro.lua` from DIVERGE to MATCH
-on the next runtime; `ops_matrix.lua` also MATCHes.  The first difference of
-each remaining row is recorded from the grade below.
+The eight byte-string differences closed on the new pin, including the packed float
+negative-zero case exposed after the first zero byte survived. The five remaining
+differences were measured at the same lines as before.
 
 | row | first difference | class | evidence |
 |---|---|---|---|
-| number_review_nul_pack.lua | line 1: packed i4 string ends at its first zero byte | EigenScript gap | `nul-in-string`; focused control for the remaining review difference. |
-| review2_kinds.lua | line 628: packed i4 string ends at its first zero byte | EigenScript gap | `nul-in-string`; review expression E210, generated by `tools/review2/gen.py kinds`. |
-| str_byte_char_sub_rep.lua | line 1 `65 0 200` vs `65 nil` | EigenScript gap | `nul-in-string` |
-| str_embedded_nul.lua | line 1 `4` vs `1` | EigenScript gap | `nul-in-string` |
-| str_len.lua | line 3 `3` vs `1` | EigenScript gap | `nul-in-string` |
-| utf8_lib.lua | line 9 `utf8.charpattern` embedded-NUL bytes are truncated | EigenScript gap | UTF-8 decoding now restores the integer kind; remaining differences are `nul-in-string`. |
-| math_fmod_ult_reverse.lua | line 16: reversed embedded-NUL string is truncated | EigenScript gap | `nul-in-string`; output lines 12 and 13 at the int64 endpoints match exactly. |
 | sweep_math_0.lua | line 1917 ref=math.log(3,2) (float:1.5849625007211561) cand=math.log(3,2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
 | sweep_math_1.lua | line 2065 ref=math.log(s"3",2) (float:1.5849625007211561) cand=math.log(s"3",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
 | sweep_math_2.lua | line 1818 ref=math.log(s" 3 ",2) (float:1.5849625007211561) cand=math.log(s" 3 ",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
 | sweep_math_3.lua | line 1707 ref=math.log(3.0,2) (float:1.5849625007211561) cand=math.log(3.0,2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
 | sweep_math_4.lua | line 1818 ref=math.log(s"3.0",2) (float:1.5849625007211561) cand=math.log(s"3.0",2) (float:1.5849625007211563) | EigenScript gap | `log-base.eigs` (E): math_log needs host log2; the pinned stdlib is one ULP high. |
-| sweep_nul_0.lua | line 1 ref=pack(i1,0) 00 (int:0 int:2) cand=pack(i1,0)  ERR bad argument #2 to 'string.unpack' (data str | EigenScript gap | `nul-in-string` at the first difference. |
 
 ## Front-end bugs fixed in round 3
 

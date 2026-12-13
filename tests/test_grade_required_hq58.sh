@@ -44,7 +44,7 @@ stage() {  # stage <dir>: the real tests/run.sh and stub tools
   cp "$RUN" "$d/tests/run.sh"
   cp "$ROOT/tests/test_compare_grades.py" "$d/tests/"
   cp "$ROOT/tools/compare_grades.py" "$d/tools/"
-  for f in tools/build_ref.sh tools/check_num_corpus.sh tests/test_fuzz_verdicts.sh tests/test_grade_required_hq58.sh \
+  for f in tests/test_byte_streams.sh tools/build_ref.sh tools/check_num_corpus.sh tests/test_fuzz_verdicts.sh tests/test_grade_required_hq58.sh \
            tests/test_ledger_exact_hq58.sh tools/fuzz/pairs_fuzz.sh tools/fuzz/pairs_ghost.sh \
            tools/fuzz/mem_bound.sh tools/fuzz/hexfloat_fuzz.sh bin/eigenlua; do
     printf '#!/usr/bin/env bash\nexit 0\n' >"$d/$f"

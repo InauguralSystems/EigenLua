@@ -7,9 +7,9 @@ inherits EigenScript's observer, trace tape and sandbox.
 It is graded against reference Lua 5.4.9 and the official Lua test suite. The bar and the gap ledger are in
 [GAPS.md](GAPS.md).
 
-Status: front end round 15. `bin/eigenlua prog.lua` compiles with `src/compile.eigs` (written in EigenScript)
-and runs the result on the EigenScript VM: `$EIGENSCRIPT`, else `eigenscript` on `PATH`. It needs the `bool` type,
-which arrived in EigenScript v0.45.0 (EigenScript#1647).
+Current runtime: `phase2-consumers-5`. `bin/eigenlua prog.lua` compiles with `src/compile.eigs` (written in EigenScript)
+and runs the result on the EigenScript VM: `$EIGENSCRIPT`, else `eigenscript` on `PATH`. It requires counted byte strings, offset search, `eprint` and `ewrite`.
+The grade against Lua 5.4.9 is 233/238 Tier D and 6/23 Tier S. See [LEDGER.md](LEDGER.md).
 
 The runtime library has these parts:
 - `src/runtime.eigs`;
@@ -57,8 +57,8 @@ and two EigenScript checkouts, then grades the same Tier S and Tier D rows on
 the v0.48.0 release and the current devcontainer pin. Build messages go to
 stderr. Redirect stdout to save the two summaries and the row-by-row comparison.
 
-The frontends differ because today's compiler needs IEEE division by zero.
-[The ledger](LEDGER.md#release-comparison) records the two pairs and the
+The current frontend requires IEEE division by zero, byte strings and `ewrite`.
+[The ledger](LEDGER.md#release-comparison) records the runtime and frontend pairs and the
 `math.huge` row. A lost PASS or MATCH, a failing number row or a mismatch
 against the current ledger exits 1. Incomplete or untrusted grades exit 2.
 To grade a new runtime release against the same baseline, pass

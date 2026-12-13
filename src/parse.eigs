@@ -3,7 +3,7 @@
 # with Lua's wording where it is cheap to match.
 
 define ps_new(tk) as:
-    local P is {"t": tk.t, "v": tk.v, "l": tk.l, "fl": tk.f, "z": tk.z, "r": tk.r, "i": 0, "va": [1], "loops": [0], "fs": [ps_newfs of null], "lid": 0, "pendvars": [], "depth": 0, "lx": null, "repkeep": 0}
+    local P is {"t": tk.t, "v": tk.v, "l": tk.l, "fl": tk.f, "r": tk.r, "i": 0, "va": [1], "loops": [0], "fs": [ps_newfs of null], "lid": 0, "pendvars": [], "depth": 0, "lx": null, "repkeep": 0}
     if has_key of [tk, "rd"]:
         P.lx is tk
         ps_fill of [P, 0]
@@ -200,13 +200,13 @@ define ps_statement1(P) as:
             local kl is P.l[P.i]
             local key is ps_name of (P)
             fullname is fullname + "." + key
-            target is {"k": "Index", "o": target, "key": {"k": "Str", "v": key, "z": 0}, "line": kl}
+            target is {"k": "Index", "o": target, "key": {"k": "Str", "v": key}, "line": kl}
         if P.t[P.i] == ":":
             ps_next of (P)
             local kl is P.l[P.i]
             local key is ps_name of (P)
             fullname is fullname + ":" + key
-            target is {"k": "Index", "o": target, "key": {"k": "Str", "v": key, "z": 0}, "line": kl}
+            target is {"k": "Index", "o": target, "key": {"k": "Str", "v": key}, "line": kl}
             is_method is 1
         local fn is ps_body of [P, is_method, line]
         fn.name is fullname
@@ -457,7 +457,7 @@ define ps_suffixedexp(P) as:
             ps_next of (P)
             local kl is P.l[P.i]
             local key is ps_name of (P)
-            e is {"k": "Index", "o": e, "key": {"k": "Str", "v": key, "z": 0}, "line": kl}
+            e is {"k": "Index", "o": e, "key": {"k": "Str", "v": key}, "line": kl}
         elif t == "[":
             ps_next of (P)
             local key is ps_expr of (P)
@@ -479,7 +479,7 @@ define ps_args(P) as:
     local t is P.t[P.i]
     local line is P.l[P.i]
     if t == "string":
-        local s is {"k": "Str", "v": P.v[P.i], "z": P.z[P.i], "line": line}
+        local s is {"k": "Str", "v": P.v[P.i], "line": line}
         ps_next of (P)
         return [s]
     if t == "{":
@@ -513,7 +513,7 @@ define ps_table(P) as:
             local key is ps_name of (P)
             ps_next of (P)
             local v is ps_expr of (P)
-            append of [items, {"t": "kv", "key": {"k": "Str", "v": key, "z": 0, "line": kl}, "e": v}]
+            append of [items, {"t": "kv", "key": {"k": "Str", "v": key, "line": kl}, "e": v}]
         elif P.t[P.i] == "[":
             ps_next of (P)
             local key is ps_expr of (P)
@@ -540,9 +540,8 @@ define ps_simpleexp(P) as:
         return {"k": "Num", "v": v, "fl": fl, "line": line}
     if t == "string":
         local v is P.v[P.i]
-        local z is P.z[P.i]
         ps_next of (P)
-        return {"k": "Str", "v": v, "z": z, "line": line}
+        return {"k": "Str", "v": v, "line": line}
     if t == "nil":
         ps_next of (P)
         return {"k": "Nil", "line": line}

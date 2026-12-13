@@ -10,11 +10,7 @@ load_file of "parse.eigs"
 load_file of "emit.eigs"
 
 define drv_stderr(s) as:
-    local t is s + "\n"
-    local b is []
-    for i in range of (len of t):
-        append of [b, ord of t[i]]
-    write_bytes of ["/dev/stderr", b, 1]
+    eprint of s
 
 define drv_main(argv) as:
     local parse_only is 0

@@ -1,6 +1,6 @@
 # EigenLua lexer: Lua 5.4 source text -> token lists (manual 3.1).
 # lua_lex returns {"t": types, "v": values, "l": lines, "f": float-literal flags,
-# "z": NUL positions of each string token, or 0}. Token type is "name", "string", "number",
+# "r": raw token text}. Token type is "name", "string", "number",
 # "eof", or the keyword / punctuation text itself. A lexical error raises
 # ["SYNTAX", line, message].
 
@@ -46,17 +46,16 @@ define lex_utf8(cp) as:
 lex_kw is {"and": 1, "break": 1, "do": 1, "else": 1, "elseif": 1, "end": 1, "false": 1, "for": 1, "function": 1, "goto": 1, "if": 1, "in": 1, "local": 1, "nil": 1, "not": 1, "or": 1, "repeat": 1, "return": 1, "then": 1, "true": 1, "until": 1, "while": 1}
 
 # Lexer state: the source text, the next index, the line, and the token
-# lists (types, values, lines, float flags, NUL positions, raw text of
+# lists (types, values, lines, float flags, raw text of
 # number and string tokens as llex.c txtToken shows them, else null).
 define lex_new(src) as:
-    return {"src": src, "n": len of src, "i": 0, "line": 1, "t": [], "v": [], "l": [], "f": [], "z": [], "r": []}
+    return {"src": src, "n": len of src, "i": 0, "line": 1, "t": [], "v": [], "l": [], "f": [], "r": []}
 
-define lex_push(S, t, v, line, fl, z, rw) as:
+define lex_push(S, t, v, line, fl, rw) as:
     append of [S.t, t]
     append of [S.v, v]
     append of [S.l, line]
     append of [S.f, fl]
-    append of [S.z, z]
     append of [S.r, rw]
 
 define lua_lex(src) as:
@@ -69,8 +68,8 @@ define lua_lex(src) as:
     catch e:
         if type of e != "list" or e[0] != "SYNTAX":
             throw of (e)
-        lex_push of [S, "lexerr", e[2], e[1], 0, 0, null]
-    lex_push of [S, "eof", "<eof>", S.line, 0, 0, null]
+        lex_push of [S, "lexerr", e[2], e[1], 0, null]
+    lex_push of [S, "eof", "<eof>", S.line, 0, null]
     return S
 
 # One item at S.i: blanks, a comment, or a token (appended to S's lists).
@@ -87,7 +86,6 @@ define lex_item(S, all) as:
     local V is S.v
     local Ln is S.l
     local Fl is S.f
-    local Z is S.z
     local Rw is S.r
     # all: every item to the end of the text (a whole chunk), else one
     loop while i < n:
@@ -126,7 +124,6 @@ define lex_item(S, all) as:
             append of [V, w]
             append of [Ln, line]
             append of [Fl, 0]
-            append of [Z, 0]
             append of [Rw, null]
             i is j
         elif lex_is_digit of c or (c == 46 and i + 1 < n and lex_is_digit of (ord of src[i + 1])):
@@ -136,7 +133,6 @@ define lex_item(S, all) as:
             append of [Rw, src[i:r[0]]]
             append of [Ln, line]
             append of [Fl, r[2]]
-            append of [Z, 0]
             i is r[0]
         elif c == 34 or c == 39:
             local r is lex_string of [src, i, line]
@@ -145,7 +141,6 @@ define lex_item(S, all) as:
             append of [Rw, src[i] + r[1] + src[i]]
             append of [Ln, line]
             append of [Fl, 0]
-            append of [Z, r[3]]
             i is r[0]
             line is r[2]
         elif c == 91 and lex_long_level of [src, i] >= 0:
@@ -157,7 +152,6 @@ define lex_item(S, all) as:
             append of [Rw, src[i:r[0]]]
             append of [Ln, sl]
             append of [Fl, 0]
-            append of [Z, r[3]]
             i is r[0]
             line is r[1]
         else:
@@ -183,7 +177,6 @@ define lex_item(S, all) as:
             append of [V, op]
             append of [Ln, line]
             append of [Fl, 0]
-            append of [Z, 0]
             append of [Rw, null]
             i is i + len of op
         if not all:
@@ -202,7 +195,7 @@ define lex_long_level(src, i) as:
     return -1
 
 # Read a long bracket starting at i with level lv. Returns
-# [next_index, line, text, has_nul]. The first newline is skipped.
+# [next_index, line, text]. The first newline is skipped.
 define lex_long(src, i, lv, line, is_comment) as:
     local n is len of src
     local j is i + lv + 2
@@ -228,7 +221,7 @@ define lex_long(src, i, lv, line, is_comment) as:
                 k is k + 1
             if k < n and src[k] == "]" and k - j - 1 == lv:
                 append of [parts, src[seg:j]]
-                return [k + 1, line, join of [parts, ""], 0]
+                return [k + 1, line, join of [parts, ""]]
             j is j + 1
         elif ch == "\r" or ch == "\n":
             append of [parts, src[seg:j]]
@@ -435,7 +428,7 @@ define lex_str2num(s) as:
 # characters of the escape being read; %s stops at a NUL byte.
 define lex_strnear(q, parts, raw) as:
     local s is q + (join of [parts, ""])
-    local z is index_of of [s, chr of 1]
+    local z is index_of of [s, chr of 0]
     if z >= 0:
         s is s[0:z]
     return "'" + s + raw + "'"
@@ -449,26 +442,20 @@ define lex_escerr(src, j, line, q, parts, raw, msg) as:
         hi is j + 1
     lex_err of [line, msg + " near " + (lex_strnear of [q, parts, raw]), hi]
 
-# Short string at i (llex.c read_string). Returns [next_index, text, line,
-# nuls]. A NUL byte cannot live in an EigenScript string (NUL-terminated,
-# EigenScript gap): it is held as byte 1 in text and nuls lists its
-# positions (0 when there is none); the emitter builds the literal with
-# str_from_bytes, the direct translation, which ends the string at the
-# first NUL.
+# Short string at i (llex.c read_string). Return the next index, bytes and line.
 define lex_string(src, i, line) as:
     local n is len of src
     local q is src[i]
     local j is i + 1
     local parts is []
     local seg is j
-    local nul is 0
     loop while 1:
         if j >= n:
             lex_err of [line, "unfinished string near <eof>", n]
         local ch is src[j]
         if ch == q:
             append of [parts, src[seg:j]]
-            return [j + 1, join of [parts, ""], line, nul]
+            return [j + 1, join of [parts, ""], line]
         if ch == "\n" or ch == "\r":
             append of [parts, src[seg:j]]
             lex_err of [line, "unfinished string near " + (lex_strnear of [q, parts, ""]), j]
@@ -566,13 +553,7 @@ define lex_string(src, i, line) as:
             else:
                 lex_escerr of [src, j, line, q, parts, "\\", "invalid escape sequence"]
             for b in bytes:
-                if b == 0:
-                    if type of nul != "list":
-                        nul is []
-                    append of [nul, len of (join of [parts, ""])]
-                    append of [parts, chr of 1]
-                else:
-                    append of [parts, chr of b]
+                append of [parts, chr of b]
             seg is j
         else:
             j is j + 1
@@ -612,7 +593,7 @@ define lex_more(S) as:
     loop while 1:
         if S.i >= S.n:
             if S.fin:
-                lex_push of [S, "eof", "<eof>", S.line, 0, 0, null]
+                lex_push of [S, "eof", "<eof>", S.line, 0, null]
                 S.done is true
                 return null
             lex_read of (S)
@@ -632,15 +613,15 @@ define lex_more(S) as:
             hi is lex_hi.v
         if hi >= S.n and not S.fin:
             # the item read up to the end of the text: read on, lex it again
-            for lst in [S.t, S.v, S.l, S.f, S.z, S.r]:
+            for lst in [S.t, S.v, S.l, S.f, S.r]:
                 list_truncate of [lst, nt]
             S.i is i0
             S.line is l0
             lex_read of (S)
             continue
         if err != null:
-            lex_push of [S, "lexerr", err[2], err[1], 0, 0, null]
-            lex_push of [S, "eof", "<eof>", S.line, 0, 0, null]
+            lex_push of [S, "lexerr", err[2], err[1], 0, null]
+            lex_push of [S, "eof", "<eof>", S.line, 0, null]
             S.done is true
             return null
         if len of S.t > nt:

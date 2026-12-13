@@ -80,7 +80,6 @@ define lr_utf8_char(A) as:
         i is i + 1
     if len of A == 0:
         return [""]
-    # direct translation: a NUL byte ends the EigenScript string
     return [str_from_bytes of (bs)]
 
 define lr_utf8_len(A) as:

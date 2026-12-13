@@ -26,14 +26,8 @@ lr_fnids is []
 
 # ------------------------------------------------------------ process edges
 
-define lr_stderr(s) as:
-    local b is []
-    for i in range of (len of s):
-        append of [b, ord of s[i]]
-    write_bytes of ["/dev/stderr", b, 1]
-
 define lr_exit(code) as:
-    lr_stderr of ("EIGENLUA-ASSERTS:" + (str of lr_st.asserts) + "\n")
+    eprint of ("EIGENLUA-ASSERTS:" + (str of lr_st.asserts))
     exit of code
 
 # A site is an id into lr_st.sites (the main program's), or, in a chunk
@@ -90,7 +84,7 @@ define lr_unsup(wht, site) as:
         line is lr_cur_line of (lv)
         chunk is lr_site_chunk of (lr_stk[len of lr_stk - lv])
         lv is lv + 1
-    lr_stderr of ("EIGENLUA-UNSUPPORTED: " + wht + " at " + chunk + ":" + (str of line) + "\n")
+    eprint of ("EIGENLUA-UNSUPPORTED: " + wht + " at " + chunk + ":" + (str of line))
     lr_exit of 3
 
 define lr_cur_line(level) as:
@@ -219,7 +213,7 @@ define lr_main(f, chunk, sites) as:
         local msg is lr_errobj of (e)
         if not (type of e == "dict" and e.hd == true):
             msg is lr_msgh of (msg)
-        lr_stderr of ("lua: " + msg + "\n")
+        eprint of ("lua: " + msg)
         lr_exit of 1
     lr_exit of 0
 
@@ -2375,7 +2369,6 @@ define lr_s_char(A) as:
             lr_argerr of [i + 1, "char", "value out of range"]
         append of [bs, c]
         i is i + 1
-    # direct translation: a NUL byte ends the EigenScript string
     return [str_from_bytes of (bs)]
 
 # ------------------------------------------------------------ table library
@@ -2877,7 +2870,7 @@ define lr_compile(src, source, env) as:
                 return [null, e[2]]
             return [null, chunkid + ":" + (str of e[1]) + ": " + e[2]]
         if type of e == "list" and len of e == 3 and e[0] == "UNSUP":
-            lr_stderr of ("EIGENLUA-UNSUPPORTED: " + e[1] + " at " + chunkid + ":" + (str of e[2]) + "\n")
+            eprint of ("EIGENLUA-UNSUPPORTED: " + e[1] + " at " + chunkid + ":" + (str of e[2]))
             lr_exit of 3
         if type of e == "dict" and e.LUAERR == 1:
             local hs is 0
@@ -3126,7 +3119,7 @@ define lr_b_warn(A) as:
             lr_st.warn is false
         return []
     if lr_st.warn == true:
-        lr_stderr of ("Lua warning: " + msg + "\n")
+        eprint of ("Lua warning: " + msg)
     return []
 
 # ------------------------------------------------------------ to-be-closed
@@ -3571,7 +3564,6 @@ lr_oslib is lr_lib of [{"exit": lr_os_exit, "clock": lr_os_clock, "time": lr_os_
 lr_st.t0 is clock_unix of null
 lr_colib is lr_lib of [{"close": lr_co_close, "create": lr_co_create, "isyieldable": lr_co_isyieldable, "resume": lr_co_b_resume, "running": lr_co_running, "status": lr_co_status, "wrap": lr_co_wrap, "yield": lr_co_yield}, {}, {}]
 lr_utf8lib is lr_lib of [{"char": lr_utf8_char, "codepoint": lr_utf8_codepoint, "codes": lr_utf8_codes, "len": lr_utf8_len, "offset": lr_utf8_offset}, {}, {}]
-# UTF8PATT holds a NUL byte; the direct translation ends it there
 lr_rawset of [lr_utf8lib, "charpattern", str_from_bytes of ([91, 0, 45, 127, 194, 45, 253, 93, 91, 128, 45, 191, 93, 42]), 0]
 lr_dbglib is lr_lib of [{"getupvalue": lr_d_getupvalue, "setupvalue": lr_d_setupvalue, "upvalueid": lr_d_upvalueid, "getinfo": lr_d_getinfo, "traceback": lr_d_traceback, "getmetatable": lr_d_getmetatable, "setmetatable": lr_d_setmetatable}, lr_stubs of ["debug.", "debug gethook getlocal getregistry getuservalue sethook setlocal setuservalue upvaluejoin setcstacklimit"], {}]
 lr_pkglib is lr_lib of [{"searchpath": lr_p_searchpath}, lr_stubs of ["package.", "loadlib"], {}]

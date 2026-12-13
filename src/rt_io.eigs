@@ -21,7 +21,7 @@ define lr_io_checkfile(A, fname) as:
 
 define lr_io_put(f, s) as:
     if f.fd == "stderr":
-        lr_stderr of (s)
+        ewrite of s
     else:
         write of s
 
