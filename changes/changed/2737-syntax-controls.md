@@ -1,0 +1,1 @@
+- Exercise nested calls, long elseif chains and large table constructors against the EigenScript syntax boundaries.
