@@ -686,6 +686,8 @@ define lr_s_format(A) as:
             if len of spec == 0:
                 append of [parts, s]
             else:
+                if (index_of of [s, "\0"]) >= 0:
+                    lr_argerr of [arg + 1, "format", "string contains zeros"]
                 lr_fx_check of [spec, conv, "-", true]
                 if fl.prec == null and len of s >= 100:
                     append of [parts, s]
@@ -708,6 +710,9 @@ define lr_s_format(A) as:
 lr_fx_strids is {}
 
 define lr_fx_strptr(s) as:
+    # Escape the escape character first so a literal "%00" stays distinct.
+    s is str_replace of [s, "%", "%25"]
+    s is str_replace of [s, "\0", "%00"]
     if not (has_key of [lr_fx_strids, s]):
         lr_st.nid is lr_st.nid + 1
         lr_fx_strids[s] is lr_st.nid
