@@ -43,6 +43,40 @@ classes. Tier S has 23 rows.  The current class totals are computed from the
 current tables in the **Counts** section rather than carried forward from those
 historical measurements.
 
+## Release comparison
+
+`python3 tools/compare_grades.py` grades the **same** current manifests and programs
+against reference Lua 5.4.9 on both sides. It uses today's grader and keeps the
+exact `--ledger` check on the pinned runtime. The comparison also flags each
+formerly passing row that no longer passes, even if other rows improved.
+
+| EigenScript | EigenLua frontend |
+|---|---|
+| `v0.48.0` | `2c75350d`, the last frontend pinned to that release |
+| `phase2-consumers-3` | `95d9a6fb`, the frontend for the new number model |
+
+These are paired grades. The current frontend on `v0.48.0` exits 4 while compiling
+`corpus/D/int_past53.lua` because the infinity check in `src/emit.eigs` evaluates
+`1.0 / 0`, which raises on that release. The old frontend contributes only its
+`bin/` and `src/` trees. Its older corpus never enters the comparison.
+
+The Tier D **`math.huge` row** is [`format_nonfinite_zero.lua`](corpus/D/format_nonfinite_zero.lua).
+It formats both signs of infinity and checks field width and zero padding.
+The int64 rows are `int_maxinteger.lua`, `int_past53.lua`, `int_wrap.lua` and
+`rng_xoshiro.lua`.
+
+The [recorded comparison](docs/rounds/v0.48.0-vs-phase2-consumers-3.txt)
+from [run 49049897182](https://github.com/InauguralSystems/EigenLua/actions/runs/49049897182)
+covers 23 Tier S and 238 Tier D rows. The release pair passed 2 S and matched 153 D.
+The pin passed 3 S and matched 225 D. All 155 previous passes and matches held.
+All five number rows above moved from DIVERGE to MATCH.
+
+`utf8_lib.lua` diverged on **both** pairs at output line 9. The reference starts
+`utf8.charpattern` with bytes `91 0 45 127`, but the EigenScript string stops
+after `91`. See [the NUL reproducer](gaps/nul-in-string.eigs) and
+[EigenScript#2740](https://github.com/InauguralSystems/EigenScript/issues/2740).
+The same first difference is recorded in the [release frontend ledger](https://github.com/InauguralSystems/EigenLua/blob/2c75350df1d3b9a7e8e4a531c2b29358d6de3c17/LEDGER.md).
+
 ## Differential number sweep (EigenLua#77, after the written stop)
 
 `tools/numsweep.py` writes 54 tier D rows (`corpus/D/sweep_*.lua`): every number entry point of the library, crossed
