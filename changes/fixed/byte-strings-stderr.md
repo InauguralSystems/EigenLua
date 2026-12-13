@@ -1,0 +1,1 @@
+- Keep zero bytes in literals, dynamic loads and packed fields. Route status lines and partial stderr writes through the open stream.

@@ -2,9 +2,8 @@
 # lstrlib.c (5.4.9) for a 64-bit little-endian host (int 4, long 8, size_t 8,
 # lua_Integer 8, native alignment 8).
 #
-# Packing builds a byte list and makes the string with str_from_bytes, the
-# direct translation: a result holding a zero byte ends there
-# (gaps/nul-in-string.eigs). 64-bit values go through their two's
+# Packing builds a byte list and makes the string with str_from_bytes.
+# 64-bit values go through their two's
 # complement halves (lr_u64), and an unpacked integer past 2^53 is rounded
 # to a double (gaps/no-int64.eigs).
 
@@ -196,9 +195,9 @@ define lr_pk_f32bits(x) as:
     return sign + (ex + 127) * 8388608 + (q - 8388608)
 
 define lr_pk_f32value(bits) as:
-    local sign is 1
+    local sign is 1.0
     if bits >= 2147483648:
-        sign is -1
+        sign is -1.0
         bits is bits - 2147483648
     local ex is floor of (bits / 8388608)
     local fr is bits - ex * 8388608
@@ -288,6 +287,8 @@ define lr_s_pack(A0) as:
             total is total + len of s2
         elif kind == "zstr":
             local s3 is lr_checkstr of [A, arg, "pack"]
+            if (index_of of [s3, "\0"]) >= 0:
+                lr_argerr of [arg + 1, "pack", "string contains zeros"]
             for b in lr_bytes of (s3):
                 append of [out, b]
             append of [out, 0]
@@ -296,7 +297,6 @@ define lr_s_pack(A0) as:
             if kind == "padding":
                 append of [out, 0]
             arg is arg - 1
-    # direct translation: a zero byte ends the EigenScript string
     return [str_from_bytes of (out)]
 
 define lr_s_packsize(A) as:
@@ -399,9 +399,11 @@ define lr_s_unpack(A) as:
             append of [out, data[pos + size:pos + size + n]]
             pos is pos + n
         elif kind == "zstr":
-            # the string holds no zero byte (it ends at the first), so the
-            # terminator is the end of the data
-            lr_argerr of [2, "unpack", "unfinished string for format 'z'"]
+            local stop is index_of of [data, "\0", pos]
+            if stop < 0:
+                lr_argerr of [2, "unpack", "unfinished string for format 'z'"]
+            append of [out, data[pos:stop]]
+            pos is stop + 1
         pos is pos + size
     append of [out, pos + 1]
     return out

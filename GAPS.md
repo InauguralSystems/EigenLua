@@ -45,7 +45,7 @@ classify a current ledger row.
 | `no-string-identity.eigs` | `true`, `str` | open |
 | `no-tail-calls.eigs` | `{"kind": "limit", "message": "call stack overflow", "line": 13, ...}` | open |
 | `no-weak-refs.eigs` | `[{"x": 1}]` | open |
-| `nul-in-string.eigs` | `1`, then `chr of 0: strings are NUL-terminated and cannot hold a NUL byte` | open; explains the seven pre-sweep D rows and sweep_nul_0 (first difference at line 1) |
+| `nul-in-string.eigs` | `3`, then `1` on `phase2-consumers-5` | closed, including all eight affected Tier D rows |
 | `pipe-read-line.eigs` | for `a\r\nb`: `["a\r\n", 3, "b", 1, null]`; with final newline: `["a\r\n", 3, "b\n", 2, null]` | closed; not a graded first difference |
 | `subscript-nesting.eigs` | `300`, `300` | closed |
 | `task-limit.eigs` | `task_spawn: too many live tasks (max 255)`, `255` | open |
