@@ -40,6 +40,9 @@ timeout $((240 * S)) tools/grade.sh --candidate "$ROOT/.ref/bin/lua-count" --tie
 echo "RUN fuzz harness plants"
 timeout $((120 * S)) tests/test_fuzz_verdicts.sh
 
+echo "RUN release comparison controls"
+timeout $((60 * S)) python3 -B tests/test_compare_grades.py
+
 # Plants for the two gates hq#58 added here: this script runs and joins the
 # background grade (EL-REQ-1), and --ledger holds each row exactly (EL-LEDGER-1).
 echo "RUN grade-required plants"

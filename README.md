@@ -48,3 +48,18 @@ Every non-passing row is classified in [LEDGER.md](LEDGER.md) by its first failu
   uncaught error prints lua.c's traceback on stderr.
 
 `tests/parse_all.sh` parses every graded file.
+
+## Compare the runtime grades
+
+From a full clone, run `python3 tools/compare_grades.py` on Linux with Git,
+Python 3 and the build tools in the devcontainer. It builds reference Lua 5.4.9
+and two EigenScript checkouts, then grades the same Tier S and Tier D rows on
+the v0.48.0 release and the current devcontainer pin. Build messages go to
+stderr. Redirect stdout to save the two summaries and the row-by-row comparison.
+
+The frontends differ because today's compiler needs IEEE division by zero.
+[The ledger](LEDGER.md#release-comparison) records the two pairs and the
+`math.huge` row. A lost PASS or MATCH, a failing number row or a mismatch
+against the current ledger exits 1. Incomplete or untrusted grades exit 2.
+To grade a new runtime release against the same baseline, pass
+`--runtime-ref` followed by its tag.
