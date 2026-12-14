@@ -386,10 +386,10 @@ define lr_s_unpack(A) as:
         if kind == "int" or kind == "uint":
             append of [out, lr_pk_unpackint of [bytes, pos, size, h.little, kind == "int"]]
         elif kind == "float":
-            local fb is lr_pk_order of [list_slice of [bytes, pos, pos + 4], h.little]
+            local fb is lr_pk_order of [bytes[pos:pos + 4], h.little]
             append of [out, lr_pk_f32value of (((fb[0] * 256 + fb[1]) * 256 + fb[2]) * 256 + fb[3])]
         elif kind == "double":
-            append of [out, f64_from_bytes of (lr_pk_order of [list_slice of [bytes, pos, pos + 8], h.little])]
+            append of [out, f64_from_bytes of (lr_pk_order of [bytes[pos:pos + 8], h.little])]
         elif kind == "char":
             append of [out, data[pos:pos + size]]
         elif kind == "string":

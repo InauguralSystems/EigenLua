@@ -2040,7 +2040,7 @@ define lr_b_pcall(A) as:
     # boundary for next(t, key).
     lr_st.nextfloat is A[0] == lr_b_next and lr_call_floatarg of (2)
     try:
-        r is lr_call of [A[0], list_slice of [A, 1, len of A], 0]
+        r is lr_call of [A[0], A[1:], 0]
     catch e:
         if type of e == "dict" and (e.COCLOSE == 1 or e.EXIT == 1):
             lr_st.nextfloat is pnf
@@ -2070,7 +2070,7 @@ define lr_b_xpcall(A) as:
     append of [ef, h]
     local r is null
     try:
-        r is lr_call of [lr_arg of [A, 0], list_slice of [A, 2, len of A], 0]
+        r is lr_call of [lr_arg of [A, 0], A[min of [2, len of A]:], 0]
     catch e:
         if type of e == "dict" and (e.COCLOSE == 1 or e.EXIT == 1):
             throw of (e)
@@ -2146,12 +2146,12 @@ define lr_b_select(A) as:
         i is len of A + i
         if i < 1:
             lr_argerr of [1, "select", "index out of range"]
-        return list_slice of [A, i, len of A]
+        return A[i:]
     if i == 0:
         lr_argerr of [1, "select", "index out of range"]
     if i >= len of A:
         return []
-    return list_slice of [A, i, len of A]
+    return A[i:]
 
 define lr_b_rawget(A) as:
     local t is lr_checktable of [A, 0, "rawget"]
