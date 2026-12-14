@@ -163,7 +163,7 @@ define lr_co_create(A) as:
 
 define lr_co_b_resume(A) as:
     local co is lr_co_check of [A, "resume"]
-    return lr_co_resume of [co, list_slice of [A, 1, len of A]]
+    return lr_co_resume of [co, A[1:]]
 
 define lr_co_yield(A) as:
     local co is lr_co_cur
@@ -228,7 +228,7 @@ define lr_co_wrap(A) as:
             if type of ev == "str":
                 ev is (lr_where of (1)) + ev
             lr_throw of (ev)
-        return list_slice of [res, 1, len of res]
+        return res[1:]
     return [lr_co_wrapped]
 
 define lr_co_close(A) as:

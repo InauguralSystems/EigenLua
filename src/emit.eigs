@@ -598,7 +598,7 @@ define em_explist(E, exprs) as:
     if not (em_is_multi of (last)):
         local codes is em_operands of [E, exprs]
         return em_listlit of (codes)
-    local front is list_slice of [exprs, 0, n - 1]
+    local front is exprs[:n - 1]
     local all is em_operands_multi of [E, front, last]
     local codes2 is all[0]
     local tail is all[1]
@@ -802,7 +802,7 @@ define em_table(E, e) as:
     local codes is []
     local tail is ""
     if lastpos:
-        local r is em_operands_multi of [E, list_slice of [exprs, 0, len of exprs - 1], exprs[len of exprs - 1]]
+        local r is em_operands_multi of [E, exprs[:len of exprs - 1], exprs[len of exprs - 1]]
         codes is r[0]
         tail is r[1]
     else:
@@ -870,7 +870,7 @@ define em_function(G, fn) as:
             em_line of [E, "local v" + (str of v.id) + " is " + val]
         i is i + 1
     if fn.vararg:
-        em_line of [E, "local V is list_slice of [A, " + (str of np) + ", len of A]"]
+        em_line of [E, "local V is A[min of [" + (str of np) + ", len of A]:]"]
     if fn.hasgoto:
         em_line of [E, "local gj is 0"]
     if fn.envvar != null:
@@ -926,9 +926,9 @@ define em_block_tail1(E, stats, tail) as:
     if tail == null:
         loop while q > p + 1 and stats[q - 1].k == "Label":
             q is q - 1
-    local st2 is list_slice of [stats, 0, p + 1]
-    append of [st2, {"k": "TbcRest", "s": stats[p], "rest": list_slice of [stats, p + 1, q], "tail": tail, "line": stats[p].line}]
-    for s in list_slice of [stats, q, len of stats]:
+    local st2 is stats[:p + 1]
+    append of [st2, {"k": "TbcRest", "s": stats[p], "rest": stats[p + 1:q], "tail": tail, "line": stats[p].line}]
+    for s in stats[q:]:
         append of [st2, s]
     em_block_labels of [E, st2]
 
@@ -1012,7 +1012,7 @@ define em_adjust(E, exprs, n) as:
         return out
     local last is exprs[m - 1]
     if m < n and em_is_multi of (last):
-        local r is em_operands_multi of [E, list_slice of [exprs, 0, m - 1], last]
+        local r is em_operands_multi of [E, exprs[:m - 1], last]
         local codes is r[0]
         local lt is em_tmp of (E)
         em_line of [E, "local " + lt + " is " + r[1]]
@@ -1027,7 +1027,7 @@ define em_adjust(E, exprs, n) as:
     if m > n:
         # surplus expressions are evaluated for their effects, after the kept
         # ones: pin the kept values first so the order stays left to right
-        local kept is em_pin of [E, list_slice of [codes, 0, n]]
+        local kept is em_pin of [E, codes[:n]]
         for c in kept:
             append of [out, c]
         local i is n
@@ -1102,7 +1102,7 @@ define em_stat(E, s) as:
             em_indent of (E)
         else:
             # the condition hoisted statements: they re-run each iteration
-            local hoisted is list_slice of [E.out, mark, len of E.out]
+            local hoisted is E.out[mark:]
             list_truncate of [E.out, mark]
             em_line of [E, "loop while 1:"]
             for h in hoisted:
@@ -1173,7 +1173,7 @@ define em_if(E, s, i) as:
         local mark is len of E.out
         local c2 is em_cond of [E, s.conds[k]]
         if len of E.out != mark:
-            local hoisted is list_slice of [E.out, mark, len of E.out]
+            local hoisted is E.out[mark:]
             list_truncate of [E.out, mark]
             em_line of [E, "else:"]
             for h in hoisted:
