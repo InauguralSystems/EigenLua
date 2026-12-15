@@ -1,10 +1,11 @@
 # EigenLua runtime library, loaded by every compiled program.
 #
-# Value mapping (owner decision, 2026-10-06: direct mapping, no shims):
-#   nil -> null; true/false -> 1/0; number -> num (one IEEE double);
+# Lua values use the corresponding runtime types.
+#   nil -> null, true/false -> bool, number -> int or float,
 #   string -> str; function -> fn; table -> fixed list record
 #     [tag, id, array, string-hash-or-null, other-store-or-null,
-#      traversal-sidecar-or-null, metatable, userdata-flag, trap-or-null]
+#      traversal-sidecar-or-null, metatable, userdata-flag, trap-or-null,
+#      weak-store-or-null, metatable-subscribers-or-null]
 #   a: the array part, keys 1..len(a); holes are null, the last element is
 #      never null, and key len(a)+1 is never in o, so len(a) is a border;
 #   h: lazy string dictionary; o: lazy [encoded-key map, keys, values,
@@ -19,10 +20,8 @@ lr_st is {"asserts": 0, "chunk": "?", "sites": [[-1, "", ""]], "nid": 1, "srcdir
 lr_stk is []
 # lr_fstk parallels lr_stk: the function each entry called.
 lr_fstk is []
-lr_fnreg is []
-# lr_fnids parallels lr_fnreg: each function's id, from lr_st.nid, the one
-# id space of tables, functions, threads and strings (tostring, %p)
-lr_fnids is []
+# Index the display id by runtime key so naming a function does not root it.
+lr_fnids is {}
 
 # ------------------------------------------------------------ process edges
 
@@ -647,13 +646,11 @@ define lr_tostr(v) as:
     return "userdata"
 
 define lr_fnid(f) as:
-    local i is list_index_of of [lr_fnreg, f]
-    if i < 0:
-        append of [lr_fnreg, f]
+    local key is identity_key of f
+    if lr_fnids[key] == null:
         lr_st.nid is lr_st.nid + 1
-        append of [lr_fnids, lr_st.nid]
-        return lr_st.nid
-    return lr_fnids[i]
+        lr_fnids[key] is lr_st.nid
+    return lr_fnids[key]
 
 # ------------------------------------------------------------ tables
 
@@ -661,7 +658,7 @@ define lr_newtable as:
     lr_st.nid is lr_st.nid + 1
     # Hash iteration state is allocated lazily by the first next.  Array keys
     # never enter it: next scans the array storage directly.
-    return ["@table", lr_st.nid, [], null, null, null, null, false, null]
+    return ["@table", lr_st.nid, [], null, null, null, null, false, null, null, null]
 
 # Keep knowledge of the compact record tag in one place.  Threads are lists
 # too, but carry their state dictionary rather than this private tag at zero.
@@ -695,7 +692,134 @@ define lr_okey(k) as:
         return "c" + (str of k[0].id)
     return "f" + (str of (lr_fnid of (k)))
 
+# The ordinary array, hash and iteration cursor all own their entries.
+# A weak table instead uses a single map indexed by scalar encodings so
+# a key cannot be kept alive by a second copy in traversal state.
+define lr_hold(v, weak) as:
+    local kind is type of v
+    # A light userdata is a scalar id. The wrapper is temporary.
+    if kind == "dict" and v.light == true:
+        return v
+    if weak and (kind == "list" or kind == "dict" or kind == "fn"):
+        return weak_ref of v
+    return v
+
+define lr_readheld(v) as:
+    if type of v == "weak":
+        return weak_get of v
+    return v
+
+# Only the scalar cursor survives deletion. A loop may delete its current
+# entry and resume from that key. A new insertion or a fresh traversal can
+# discard tombstones because neither must preserve a deleted cursor.
+define lr_weakcompact(store) as:
+    if len of store.order > len of store.entries * 2 + 16:
+        local order is []
+        local positions is {}
+        for code in store.order:
+            if store.entries[code] != null:
+                append of [order, code]
+                positions[code] is len of order
+        store.order is order
+        store.positions is positions
+
+define lr_weakentry(store, code) as:
+    local pair is store.entries[code]
+    if pair == null:
+        return null
+    local key is lr_readheld of pair[0]
+    local value is lr_readheld of pair[1]
+    if key == null or value == null:
+        dict_remove of [store.entries, code]
+        return null
+    return [key, value]
+
+# Do not let the registry keep tables alive. Explicit collection drops
+# dead pairs even in tables that will never be indexed again, releasing
+# the strong half of a mixed pair before other tables are read.
+lr_weakstores is []
+lr_metastores is []
+define lr_sweepweak as:
+    local live is []
+    for handle in lr_weakstores:
+        local store is weak_get of handle
+        if store != null:
+            append of [live, handle]
+            for code in keys of store.entries:
+                lr_weakentry of [store, code]
+    lr_weakstores is live
+    local attached is []
+    for ref in lr_metastores:
+        local users is weak_get of ref
+        if users != null:
+            append of [attached, ref]
+            for id in keys of users:
+                if weak_get of users[id] == null:
+                    dict_remove of [users, id]
+    lr_metastores is attached
+
+define lr_setmt(t, mt) as:
+    # The metatable must be able to update every attached table before
+    # the next strong drop, without itself rooting those tables.
+    local id is str of t[1]
+    if t[6] != null:
+        dict_remove of [t[6][10], id]
+    t[6] is mt
+    local mode is null
+    if mt != null:
+        if mt[10] == null:
+            mt[10] is {}
+            append of [lr_metastores, weak_ref of mt[10]]
+        mt[10][id] is weak_ref of t
+        mode is lr_rawget of [mt, "__mode"]
+    lr_applymode of [t, mode]
+
+define lr_modechanged(mt, mode) as:
+    for id in keys of mt[10]:
+        local t is weak_get of mt[10][id]
+        if t == null:
+            dict_remove of [mt[10], id]
+        else:
+            lr_applymode of [t, mode]
+
+define lr_applymode(t, mode) as:
+    local wk is type of mode == "str" and index_of of [mode, "k"] >= 0
+    local wv is type of mode == "str" and index_of of [mode, "v"] >= 0
+    if t[9] != null and t[9].wk == wk and t[9].wv == wv:
+        return null
+    if t[9] == null and not wk and not wv:
+        return null
+    # Rebuild existing entries under the new ownership rules. Hold both
+    # halves until reinsertion so changing to strong storage is atomic.
+    local entries is []
+    local item is lr_next of [t, null]
+    loop while item[0] != null:
+        append of [entries, item]
+        item is lr_next of [t, item[0]]
+    t[2] is []
+    t[3] is null
+    t[4] is null
+    t[5] is null
+    t[9] is null
+    if wk or wv:
+        t[9] is {"wk": wk, "wv": wv, "entries": {}, "order": [], "positions": {}}
+        append of [lr_weakstores, weak_ref of t[9]]
+    # Reinsertion preserves the metatable's own mode field, including
+    # when the table is its own metatable. No subscribers need notifying.
+    local users is t[10]
+    t[10] is null
+    for pair in entries:
+        lr_rawset of [t, pair[0], pair[1], 0]
+    t[10] is users
+
 define lr_rawget(t, k) as:
+    if t[9] != null:
+        if k == null:
+            return null
+        local pair is lr_weakentry of [t[9], lr_iterkey of (k)]
+        if pair == null:
+            return null
+        return pair[1]
     local tk is type of k
     if tk == "str":
         if t[3] == null:
@@ -858,6 +982,26 @@ define lr_txt_key(k) as:
     return k
 
 define lr_rawset(t, k, v, site) as:
+    if t[9] != null:
+        if k == null:
+            lr_rterr of [site, "table index is nil"]
+        k is lr_txt_key of (k)
+        if k == null:
+            lr_rterr of [site, "table index is NaN"]
+        local store is t[9]
+        local code is lr_iterkey of (k)
+        if v == null:
+            if has_key of [store.entries, code]:
+                dict_remove of [store.entries, code]
+        else:
+            if store.positions[code] == null:
+                lr_weakcompact of (store)
+                append of [store.order, code]
+                store.positions[code] is len of store.order
+            store.entries[code] is [lr_hold of [k, store.wk], lr_hold of [v, store.wv]]
+        if t[10] != null and k == "__mode":
+            lr_modechanged of [t, v]
+        return null
     local tk is type of k
     if tk == "str":
         if v == null:
@@ -871,6 +1015,8 @@ define lr_rawset(t, k, v, site) as:
             if not has_key of [t[3], k]:
                 lr_iter_insert of [t, k]
             t[3][k] is v
+        if t[10] != null and k == "__mode":
+            lr_modechanged of [t, v]
         return null
     if k == null:
         lr_rterr of [site, "table index is nil"]
@@ -1013,6 +1159,11 @@ define lr_tnew(pos, kv, site) as:
     return t
 
 define lr_rawlen(t) as:
+    if t[9] != null:
+        local border is 0
+        loop while lr_rawget of [t, border + 1] != null:
+            border is border + 1
+        return border
     return len of t[2]
 
 # The metatable of a value: a table's or full userdata's own, else the one
@@ -1037,6 +1188,21 @@ define lr_metafield(v, name) as:
 
 # next(t, k) -> [key, value] or [null].
 define lr_next(t, k) as:
+    if t[9] != null:
+        local store is t[9]
+        local cursor is 0
+        if k != null:
+            cursor is store.positions[lr_iterkey of (k)]
+            if cursor == null:
+                lr_throw of ("invalid key to 'next'")
+        else:
+            lr_weakcompact of (store)
+        loop while cursor < len of store.order:
+            local pair is lr_weakentry of [store, store.order[cursor]]
+            if pair != null:
+                return pair
+            cursor is cursor + 1
+        return [null]
     # Do not pay a function call on every step of an established traversal.
     if t[5] == null:
         lr_iter_init of (t)
@@ -1756,7 +1922,7 @@ define lr_len(a, site) as:
         # luaT_callTMres(L, tm, rb, rb, ra): the operand is passed twice
         return lr_callmm1 of [h, "len", [a, a], site]
     if lr_istable of (a):
-        return len of a[2]
+        return lr_rawlen of (a)
     local sd is (lr_sd of (site))
     local desc is ""
     if sd[1] != "":
@@ -2185,7 +2351,7 @@ define lr_b_rawequal(A) as:
 define lr_b_rawlen(A) as:
     local v is lr_arg of [A, 0]
     if lr_istable of (v) and v[7] != true:
-        return [len of v[2]]
+        return [lr_rawlen of (v)]
     if type of v == "str":
         return [len of v]
     lr_argerr of [1, "rawlen", "table or string expected, got " + (lr_typearg of [A, 0])]
@@ -2197,7 +2363,7 @@ define lr_b_setmetatable(A) as:
         lr_argerr of [2, "setmetatable", "nil or table expected, got " + (lr_typearg of [A, 1])]
     if t[6] != null and lr_rawget of [t[6], "__metatable"] != null:
         lr_throw of ((lr_where of (1)) + "cannot change a protected metatable")
-    t[6] is mt
+    lr_setmt of [t, mt]
     return [t]
 
 define lr_b_getmetatable(A) as:
@@ -2242,14 +2408,14 @@ define lr_b_ipairs(A) as:
     lr_checkany of [A, 0, "ipairs"]
     return [lr_ipairs_iter, A[0], 0]
 
-# collectgarbage: EigenScript manages memory itself, so there is no cycle
-# to run; the options answer with lbaselib.c's result shapes (counts and
+# Weak reads collect before promotion. Other options answer with lbaselib.c's result shapes (counts and
 # step results are out of scope, GAPS.md).
 define lr_b_collectgarbage(A) as:
     local opt is "collect"
     if lr_arg of [A, 0] != null:
         opt is lr_checkstr of [A, 0, "collectgarbage"]
     if opt == "collect":
+        lr_sweepweak of null
         return [0]
     if opt == "stop":
         lr_st.gcrun is false
@@ -2260,6 +2426,7 @@ define lr_b_collectgarbage(A) as:
     if opt == "count":
         return [0]
     if opt == "step":
+        lr_sweepweak of null
         return [true]
     if opt == "isrunning":
         return [lr_st.gcrun != false]
@@ -3271,7 +3438,7 @@ define lr_d_upvalueid(A) as:
     local cell is u[0][n - 1]
     if len of cell < 2:
         append of [cell, lr_cellid of null]
-    return [{"id": cell[1], "a": [], "h": {}, "o": {}, "mt": null, "ud": true}]
+    return [{"id": cell[1], "light": true, "a": [], "h": {}, "o": {}, "mt": null, "ud": true}]
 
 # ------------------------------------------------------------ debug.getinfo
 # In scope (GAPS.md): currentline and short_src. Level k names the function
@@ -3487,7 +3654,7 @@ define lr_d_setmetatable(A) as:
     if (mt != null and not (lr_istable of (mt))) or len of A < 2:
         lr_argerr of [2, "setmetatable", "nil or table expected"]
     if lr_istable of (v):
-        v[6] is mt
+        lr_setmt of [v, mt]
         return [v]
     if type of v == "dict" and v.ud == true:
         v.mt is mt

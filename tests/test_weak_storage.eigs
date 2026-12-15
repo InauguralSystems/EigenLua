@@ -1,0 +1,21 @@
+load_file of "../src/rt_pattern.eigs"
+load_file of "../src/rt_format.eigs"
+load_file of "../src/rt_math.eigs"
+load_file of "../src/rt_utf8.eigs"
+load_file of "../src/rt_coroutine.eigs"
+load_file of "../src/rt_io.eigs"
+load_file of "../src/rt_pack.eigs"
+load_file of "../src/runtime.eigs"
+
+# This invariant is internal. The reference comparison checks the observable
+# traversal, including a loop that deletes its current key.
+cache is lr_newtable of null
+meta is lr_newtable of null
+lr_rawset of [meta, "__mode", "v", 0]
+lr_setmt of [cache, meta]
+for i in range of 2048:
+    lr_rawset of [cache, i, true, 0]
+    lr_rawset of [cache, i, null, 0]
+assert of (len of cache[9].entries == 0)
+assert of (len of cache[9].order <= 17)
+assert of (len of cache[9].positions <= 17)

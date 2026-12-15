@@ -1245,6 +1245,16 @@ define em_assign(E, s) as:
             local site is em_site of [E, tg.line, em_desc of [E, tg.o], ""]
             em_line of [E, "lr_setindex of [" + tcodes[i][0] + ", " + tcodes[i][1] + ", " + vals[i] + ", " + site + "]"]
         i is i - 1
+    # Simultaneous assignment pins operands only until the final store.
+    # Keeping them in the frame would accidentally root weak table entries.
+    for value in vals:
+        if em_is_tmp of (value):
+            em_line of [E, value + " is null"]
+    for pair in tcodes:
+        if pair != null:
+            for code in pair:
+                if em_is_tmp of (code):
+                    em_line of [E, code + " is null"]
     return null
 
 define em_numfor(E, s) as:

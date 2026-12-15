@@ -10,7 +10,9 @@ REF=$(sed -n 's/^ARG EIGS_REF=//p' "$ROOT/.devcontainer/Dockerfile")
 [[ -n $REF ]] || { echo "cloud_setup: no EIGS_REF in .devcontainer/Dockerfile" >&2; exit 1; }
 command -v /usr/bin/time >/dev/null || sudo apt-get install -y -q time >/dev/null
 SRC=$(mktemp -d)
-git clone -q --depth 1 --branch "$REF" https://github.com/InauguralSystems/EigenScript "$SRC/eigs"
+git init -q "$SRC/eigs"
+git -C "$SRC/eigs" fetch -q --depth 1 https://github.com/InauguralSystems/EigenScript.git "$REF"
+git -C "$SRC/eigs" checkout -q --detach FETCH_HEAD
 make -s -C "$SRC/eigs" CC=gcc
 sudo make -s -C "$SRC/eigs" install PREFIX=/usr/local CC=gcc
 mkdir -p "$ROOT/.tmp"

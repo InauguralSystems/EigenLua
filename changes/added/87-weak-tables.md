@@ -1,0 +1,1 @@
+- Map Lua table modes `k`, `v` and `kv` to EigenScript weak handles. Live entries remain visible through indexing, length and iteration.

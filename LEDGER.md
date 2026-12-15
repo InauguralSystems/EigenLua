@@ -3,7 +3,7 @@
 Every row of `tools/grade.sh --candidate bin/eigenlua --tier all` that is not PASS/MATCH, classified. The detailed
 failure tables below preserve historical measurements; the number-layer measurement below uses EigenScript v0.48.0.
 
-- **Runtime:** EigenScript v0.48.0 at consumer tag `phase2-consumers-5`. Older measurements below are explicitly historical.
+- **Runtime:** EigenScript v0.48.0 at the commit pinned in `.devcontainer/Dockerfile`. Older measurements below are explicitly historical.
 - **Reference:** PUC-Rio Lua 5.4.9 from `tools/build_ref.sh`.
 - **Byte-string grade** on 2026-12-13 with `tools/grade.sh --candidate bin/eigenlua --tier all --ledger`
   reached 6/23 Tier S and 233/238 Tier D. All eight former NUL divergences now match Lua.
@@ -258,7 +258,7 @@ Other entries retain their historical 686d3b7d/v0.45.0 measurements (vm-op-cost'
 | `nul-in-string.eigs` | Closed on `phase2-consumers-5`. | `3`, then `1` | Historical failures appear in the earlier rounds. |
 | `call-depth.eigs` | 4093 VM frames, against Lua's 200000 levels; a Lua call costs three frames, so a program overflows at 1362 Lua levels (round 3 said about 5000 frames and two per call). | `{"kind": "limit", "message": "call stack overflow", "line": 18}` | S: calls (111), errors (553). |
 | `no-tail-calls.eigs` | No proper tail calls. | `{"kind": "limit", "message": "call stack overflow", "line": 13}` | S: calls (119, 122, 176). |
-| `no-weak-refs.eigs` | No weak references and no finalizers. | `[{"x": 1}]` (and `eigenscript --api` lists no weak/finalizer builtin) | S: closure (HANG), gengc, coroutine (417), gc. |
+| `no-weak-refs.eigs` | Weak references clear. Finalizers and ephemeron marking remain unavailable. | `null` | S: gc, gengc. |
 | `task-limit.eigs` | At most 255 live tasks; EigenLua runs each coroutine as one. | `task_spawn: too many live tasks (max 255)` / `255` | S: cstack (105). |
 | `expr-nesting.eigs` | The parser refuses an expression about 60 levels deep; each Lua operator or constructor is a call with a list, two levels. Round 2 hoisted every 16th level to dodge this; round 3 removed that workaround. | `51` / `eval: parse error in code string` | S: errors (639, 100 nested table constructors). |
 | `list-literal-cap.eigs` | A list literal holds at most 1024 elements. Round 2 split long literals; round 3 removed that workaround. | `1024` / `eval: parse error in code string` | None graded. |
@@ -322,7 +322,7 @@ fails correctly.
 |---|---|---|---|---|
 | bitwise.lua | **PASS** | 1326 | | Numeric conversion now sees the entire string. |
 | calls.lua | FAIL | 28 (20114) | EigenScript gap | 119 TC (`deep(30000)`); 111 CD; 120 C; 122 TC; 123 C; 176 TC (tail calls through 100 `__call`s); 314 OOS (`getinfo(f).source`); 331 OOS (`string.dump`); 332 C. |
-| closure.lua | HANG | none | EigenScript gap | 37 WK (`while x[1]` waits for a weak entry); round 5 diagnosis (EigenLua#7): the HANG is this loop, not speed: 100000 rounds with `collectgarbage()` leave the weak entry set (the reference clears it on the first), and with 37-40 blanked the file reaches 262 in under a second; 262 OOS (`upvalueid` of a C function); 265, 268, 270 OOS (`upvaluejoin`); 266, 271 C. Then it ends (exit 3 in a later `upvaluejoin`). |
+| closure.lua | FAIL | 57 (68) | out of scope | The weak entry now clears at line 37. The first failure is line 262, `upvalueid` on a C function. |
 | constructs.lua | FAIL | 5374 (209484) | out of scope | 306 OOS (`getinfo(1, "n").name`). With that line blanked the rest of the file passes (209482 asserts, the 2 missing being the blanked line's) but takes 469 s, far past the row's budget (20 × the reference's seconds): about 200000 `load`s, at about 1.2 ms each through the EigenScript-hosted compiler. Round 5 (EigenLua#7): the time is attributed to the VM's per-operation cost (`gaps/vm-op-cost.eigs`: even a minimal front end needs about 534 us per chunk against the 300 us the budget allows), not a wrong answer. |
 | coroutine.lua | UNSUPPORTED | 107 (309) | out of scope | 349 OOS (`debug.sethook`); 352 C; 417 WK (`collectgarbage()` must clear a weak entry). Then it runs to the end (301 asserts). **Regressed at 2e8561f (#35) to FAIL at line 217 with 78 asserts: `coroutine.close` stopped at the first erroring `__close` handler (EigenLua#73). Fixed at the root by EigenLua#75 (4ec936d); the row is UNSUPPORTED 107 again, so the values here were kept, never lowered, and `--ledger` holds them exactly.** Round 2's first failure, line 238 (`getinfo(2).what` inside `__close` during unwinding), was a front-end bug, not out of scope as round 2 filed it; it is fixed. |
 | cstack.lua | FAIL | 261 (1206) | EigenScript gap | 105 TL (1000 suspended coroutines). With that block blanked the file passes, with the same count as the reference on the same copy (8). FAIL again since round 15 (hq#58 el-7, 2026-11-01): on EigenScript v0.48.0 the run to line 105 takes about 6-7 s against the row's 20 s budget, so the row reaches its first failure (CI job 123379278775 on 2026-10-29: `ROW S cstack.lua FAIL rc=1 count=261 ref=1206`; the round-15 Tier S summary above already counts it under fail=17). Round 6 (when it was a HANG; FAIL in round 5): on v0.45.0 the run to line 105 takes about 20-23 s against the row's 20 s budget (the reference takes 0.2 s), so the grader stops it first; the stdout and the first failure are unchanged (`lua: cstack.lua:105: EigenScript limit error: task_spawn: too many live tasks (max 255)`, 261 asserts). The same at 79e29669 on v0.45.0. |
@@ -330,7 +330,7 @@ fails correctly.
 | errors.lua | UNSUPPORTED | 88 (295) | out of scope | 239 OOS (`setuservalue` on a light userdata); 280 OOS (`string.dump`); 281, 283 C; 287 OOS; 553 CD (stack overflow inside the message handler); 639 NEST (100 nested table constructors). Then the file runs to the end. |
 | events.lua | **PASS** | 444 | | Float division by zero now supplies the IEEE infinity required by the reference. |
 | gc.lua | FAIL | 5010 (5169) | out of scope | 194 OOS (`gcinfo`); 201 OOS (`collectgarbage("step")`); 217 OOS (waits for `gcinfo()` to grow: a hang); 261 WK; 262 C; 277 WK; 278 C; 293 WK; 298 C; 301 WK. |
-| gengc.lua | FAIL | 18 (19) | EigenScript gap | 122 WK. Then it runs to the end. |
+| gengc.lua | FAIL | 18 (19) | EigenScript gap | The weak check at line 122 passes. The missing `__gc` callback at line 64 accounts for the missing assertion and `+` progress line. |
 | goto.lua | **PASS** | 65 | | |
 | literals.lua | UNSUPPORTED | 119 (895) | out of scope | The scanner accepts zeroes in source literals and dynamic loads. At line 125, byte 27 selects the unsupported binary chunk loader. |
 | locals.lua | FAIL | 2606 (2735) | out of scope | Exact int64 formatting and wrapping arithmetic now pass the loop at lines 88-104; the remaining first failure is `debug.getinfo` naming in the `__close` tests. |

@@ -14,6 +14,7 @@ timeout $((600 * S)) tools/build_ref.sh
 # The generated number corpora (tools/arith.py, tools/review2/gen.py,
 # tools/numsweep.py) are the files their generators write today.
 bash tests/test_byte_streams.sh
+"${EIGENSCRIPT:-eigenscript}" tests/test_weak_storage.eigs
 
 echo "RUN number corpus reproducible"
 timeout $((60 * S)) tools/check_num_corpus.sh

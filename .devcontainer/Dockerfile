@@ -1,8 +1,8 @@
 # Self-contained dev/CI image for eigenlua.
 #
 # eigenlua is a consumer of EigenScript: the front end will run .eigs programs
-# against the runtime. This image builds EigenScript at a pinned tag and puts
-# it on PATH, so the image is fully reproducible and the tag below IS the
+# against the runtime. This image builds EigenScript at a pinned revision and puts
+# it on PATH, so the image is fully reproducible and the revision below IS the
 # version pin — bump EIGS_REF to move the runtime under the suite.
 #
 # The same image backs Codespaces AND CI (.github/workflows/tests.yml runs the
@@ -26,11 +26,12 @@ RUN apt-get update \
         time \
  && rm -rf /var/lib/apt/lists/*
 
-# Build + install EigenScript at the pinned tag onto /usr/local (binary on
+# Build + install EigenScript at the pinned revision onto /usr/local (binary on
 # PATH, stdlib at /usr/local/lib/eigenscript — found relative to the binary).
-ARG EIGS_REF=phase2-consumers-5
-RUN git clone --depth 1 --branch "${EIGS_REF}" \
-        https://github.com/InauguralSystems/EigenScript.git /tmp/eigs \
+ARG EIGS_REF=e0409a7027f85e5ae356ca2d96b19bd7d92a1d0e
+RUN git init -q /tmp/eigs \
+ && git -C /tmp/eigs fetch --depth 1 https://github.com/InauguralSystems/EigenScript.git "${EIGS_REF}" \
+ && git -C /tmp/eigs checkout -q --detach FETCH_HEAD \
  && make -C /tmp/eigs install PREFIX=/usr/local CC=gcc \
  && rm -rf /tmp/eigs
 
