@@ -82,8 +82,9 @@ def read_grade(output, expected):
 
 def grade(directory, ref, frontend, ledger=False):
     print(f"Building EigenScript {ref}", file=sys.stderr, flush=True)
-    subprocess.run(["git", "clone", "-q", "--branch", ref, "--depth", "1", RUNTIME, directory],
-                   check=True, stdout=sys.stderr)
+    git("init", "-q", directory)
+    git("fetch", "-q", "--depth", "1", RUNTIME, ref, cwd=directory)
+    git("checkout", "-q", "--detach", "FETCH_HEAD", cwd=directory)
     subprocess.run(["make", "-C", directory, "-j2", "CC=gcc"], check=True, stdout=sys.stderr)
     command = [ROOT / "tools/grade.sh", "--candidate", frontend / "bin/eigenlua", "--tier", "all"]
     if ledger:

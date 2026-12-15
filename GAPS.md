@@ -42,9 +42,9 @@ classify a current ledger row.
 | `no-float-subtype.eigs` | `1`, `1.0`, `3.0`, `9007199254740992.0`, `false` | closed history |
 | `no-int64.eigs` | `9007199254740993`, then integer overflow at line 13 | closed history |
 | `no-nonfinite.eigs` | `inf`, `inf` | closed history |
-| `no-string-identity.eigs` | `true`, `str` | open |
+| `no-string-identity.eigs` | `true`, `str` | EigenScript strings have value semantics. Equal long strings share a display id. |
 | `no-tail-calls.eigs` | `{"kind": "limit", "message": "call stack overflow", "line": 13, ...}` | open |
-| `no-weak-refs.eigs` | `[{"x": 1}]` | open |
+| `no-weak-refs.eigs` | `null` | Weak keys and values use handles. Finalizers and ephemerons remain open. |
 | `nul-in-string.eigs` | `3`, then `1` on `phase2-consumers-5` | closed, including all eight affected Tier D rows |
 | `pipe-read-line.eigs` | for `a\r\nb`: `["a\r\n", 3, "b", 1, null]`; with final newline: `["a\r\n", 3, "b\n", 2, null]` | closed; not a graded first difference |
 | `subscript-nesting.eigs` | `300`, `300` | closed |

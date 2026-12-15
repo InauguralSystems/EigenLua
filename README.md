@@ -7,9 +7,9 @@ inherits EigenScript's observer, trace tape and sandbox.
 It is graded against reference Lua 5.4.9 and the official Lua test suite. The bar and the gap ledger are in
 [GAPS.md](GAPS.md).
 
-Current runtime: `phase2-consumers-5`. `bin/eigenlua prog.lua` compiles with `src/compile.eigs` (written in EigenScript)
-and runs the result on the EigenScript VM: `$EIGENSCRIPT`, else `eigenscript` on `PATH`. It requires counted byte strings, offset search, `eprint` and `ewrite`.
-The grade against Lua 5.4.9 is 233/238 Tier D and 6/23 Tier S. See [LEDGER.md](LEDGER.md).
+The [devcontainer](.devcontainer/Dockerfile) pins the EigenScript runtime. `bin/eigenlua prog.lua` compiles with `src/compile.eigs` (written in EigenScript)
+and runs the result on the EigenScript VM: `$EIGENSCRIPT`, else `eigenscript` on `PATH`. It requires counted byte strings, offset search, `eprint`, `ewrite`, `identity_key`, `weak_ref` and `weak_get`.
+The grade against Lua 5.4.9 is 234/239 Tier D and 6/23 Tier S. See [LEDGER.md](LEDGER.md).
 
 The runtime library has these parts:
 - `src/runtime.eigs`;
