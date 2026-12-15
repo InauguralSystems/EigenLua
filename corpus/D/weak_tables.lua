@@ -29,3 +29,10 @@ collectgarbage()
 print(observers[1])
 for key in pairs(k) do k[key] = nil end
 print(next(k))
+local f = function() end
+k[f] = "live"
+observers[1] = f
+print(k[f], observers[1] == f)
+f = nil
+collectgarbage()
+print(next(k), observers[1])

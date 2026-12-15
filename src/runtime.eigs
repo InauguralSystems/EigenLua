@@ -1,7 +1,7 @@
 # EigenLua runtime library, loaded by every compiled program.
 #
-# Value mapping (owner decision, 2026-10-06: direct mapping, no shims):
-#   nil -> null; true/false -> 1/0; number -> num (one IEEE double);
+# Lua values use the corresponding runtime types.
+#   nil -> null, true/false -> bool, number -> int or float,
 #   string -> str; function -> fn; table -> fixed list record
 #     [tag, id, array, string-hash-or-null, other-store-or-null,
 #      traversal-sidecar-or-null, metatable, userdata-flag, trap-or-null,
