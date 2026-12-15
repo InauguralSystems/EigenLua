@@ -36,3 +36,34 @@ print(k[f], observers[1] == f)
 f = nil
 collectgarbage()
 print(next(k), observers[1])
+local mt = {__mode = "v"}
+local a, b = setmetatable({}, mt), setmetatable({}, mt)
+local detached = setmetatable({}, mt)
+setmetatable(detached, nil)
+local saved = {}
+a[1] = saved
+mt.__mode = nil
+saved = nil
+a[2], b[1], detached[1] = {}, {}, {}
+collectgarbage()
+print(type(a[1]), type(a[2]), type(b[1]))
+rawset(mt, "__mode", "v")
+collectgarbage()
+collectgarbage()
+print(a[1], a[2], b[1], type(detached[1]))
+local x = 1
+local function up() return x end
+local ids = setmetatable({}, {__mode = "kv"})
+ids[debug.upvalueid(up, 1)] = "live"
+ids.id = debug.upvalueid(up, 1)
+collectgarbage()
+print(ids[debug.upvalueid(up, 1)], ids.id == debug.upvalueid(up, 1))
+local cache = setmetatable({}, {__mode = "v"})
+for i = 1, 2048 do cache[i] = true; cache[i] = nil end
+for i = 1, 30 do cache[i] = i end
+local n = 0
+for i in pairs(cache) do
+  cache[i] = nil
+  n = n + 1
+end
+print(n, next(cache))

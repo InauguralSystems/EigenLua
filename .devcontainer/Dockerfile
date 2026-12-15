@@ -28,7 +28,7 @@ RUN apt-get update \
 
 # Build + install EigenScript at the pinned revision onto /usr/local (binary on
 # PATH, stdlib at /usr/local/lib/eigenscript — found relative to the binary).
-ARG EIGS_REF=6d8f2c22589a71a8c121b6a0119971ba7066b411
+ARG EIGS_REF=7d22ce707a22cb7bd9bc7ef22f9619c7de1d30ab
 RUN git init -q /tmp/eigs \
  && git -C /tmp/eigs fetch --depth 1 https://github.com/InauguralSystems/EigenScript.git "${EIGS_REF}" \
  && git -C /tmp/eigs checkout -q --detach FETCH_HEAD \

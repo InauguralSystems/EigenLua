@@ -5,7 +5,7 @@
 #   string -> str; function -> fn; table -> fixed list record
 #     [tag, id, array, string-hash-or-null, other-store-or-null,
 #      traversal-sidecar-or-null, metatable, userdata-flag, trap-or-null,
-#      weak-store-or-null]
+#      weak-store-or-null, metatable-subscribers-or-null]
 #   a: the array part, keys 1..len(a); holes are null, the last element is
 #      never null, and key len(a)+1 is never in o, so len(a) is a border;
 #   h: lazy string dictionary; o: lazy [encoded-key map, keys, values,
@@ -658,7 +658,7 @@ define lr_newtable as:
     lr_st.nid is lr_st.nid + 1
     # Hash iteration state is allocated lazily by the first next.  Array keys
     # never enter it: next scans the array storage directly.
-    return ["@table", lr_st.nid, [], null, null, null, null, false, null, null]
+    return ["@table", lr_st.nid, [], null, null, null, null, false, null, null, null]
 
 # Keep knowledge of the compact record tag in one place.  Threads are lists
 # too, but carry their state dictionary rather than this private tag at zero.
@@ -697,6 +697,9 @@ define lr_okey(k) as:
 # a key cannot be kept alive by a second copy in traversal state.
 define lr_hold(v, weak) as:
     local kind is type of v
+    # A light userdata is a scalar id. The wrapper is temporary.
+    if kind == "dict" and v.light == true:
+        return v
     if weak and (kind == "list" or kind == "dict" or kind == "fn"):
         return weak_ref of v
     return v
@@ -707,7 +710,19 @@ define lr_readheld(v) as:
     return v
 
 # Only the scalar cursor survives deletion. A loop may delete its current
-# entry and resume from that key. Fresh traversals compact dead positions.
+# entry and resume from that key. A new insertion or a fresh traversal can
+# discard tombstones because neither must preserve a deleted cursor.
+define lr_weakcompact(store) as:
+    if len of store.order > len of store.entries * 2 + 16:
+        local order is []
+        local positions is {}
+        for code in store.order:
+            if store.entries[code] != null:
+                append of [order, code]
+                positions[code] is len of order
+        store.order is order
+        store.positions is positions
+
 define lr_weakentry(store, code) as:
     local pair is store.entries[code]
     if pair == null:
@@ -723,6 +738,7 @@ define lr_weakentry(store, code) as:
 # dead pairs even in tables that will never be indexed again, releasing
 # the strong half of a mixed pair before other tables are read.
 lr_weakstores is []
+lr_metastores is []
 define lr_sweepweak as:
     local live is []
     for handle in lr_weakstores:
@@ -732,14 +748,45 @@ define lr_sweepweak as:
             for code in keys of store.entries:
                 lr_weakentry of [store, code]
     lr_weakstores is live
+    local attached is []
+    for ref in lr_metastores:
+        local users is weak_get of ref
+        if users != null:
+            append of [attached, ref]
+            for id in keys of users:
+                if weak_get of users[id] == null:
+                    dict_remove of [users, id]
+    lr_metastores is attached
 
 define lr_setmt(t, mt) as:
+    # The metatable must be able to update every attached table before
+    # the next strong drop, without itself rooting those tables.
+    local id is str of t[1]
+    if t[6] != null:
+        dict_remove of [t[6][10], id]
+    t[6] is mt
     local mode is null
     if mt != null:
+        if mt[10] == null:
+            mt[10] is {}
+            append of [lr_metastores, weak_ref of mt[10]]
+        mt[10][id] is weak_ref of t
         mode is lr_rawget of [mt, "__mode"]
+    lr_applymode of [t, mode]
+
+define lr_modechanged(mt, mode) as:
+    for id in keys of mt[10]:
+        local t is weak_get of mt[10][id]
+        if t == null:
+            dict_remove of [mt[10], id]
+        else:
+            lr_applymode of [t, mode]
+
+define lr_applymode(t, mode) as:
     local wk is type of mode == "str" and index_of of [mode, "k"] >= 0
     local wv is type of mode == "str" and index_of of [mode, "v"] >= 0
-    t[6] is mt
+    if t[9] != null and t[9].wk == wk and t[9].wv == wv:
+        return null
     if t[9] == null and not wk and not wv:
         return null
     # Rebuild existing entries under the new ownership rules. Hold both
@@ -757,8 +804,13 @@ define lr_setmt(t, mt) as:
     if wk or wv:
         t[9] is {"wk": wk, "wv": wv, "entries": {}, "order": [], "positions": {}}
         append of [lr_weakstores, weak_ref of t[9]]
+    # Reinsertion preserves the metatable's own mode field, including
+    # when the table is its own metatable. No subscribers need notifying.
+    local users is t[10]
+    t[10] is null
     for pair in entries:
         lr_rawset of [t, pair[0], pair[1], 0]
+    t[10] is users
 
 define lr_rawget(t, k) as:
     if t[9] != null:
@@ -943,9 +995,12 @@ define lr_rawset(t, k, v, site) as:
                 dict_remove of [store.entries, code]
         else:
             if store.positions[code] == null:
+                lr_weakcompact of (store)
                 append of [store.order, code]
                 store.positions[code] is len of store.order
             store.entries[code] is [lr_hold of [k, store.wk], lr_hold of [v, store.wv]]
+        if t[10] != null and k == "__mode":
+            lr_modechanged of [t, v]
         return null
     local tk is type of k
     if tk == "str":
@@ -960,6 +1015,8 @@ define lr_rawset(t, k, v, site) as:
             if not has_key of [t[3], k]:
                 lr_iter_insert of [t, k]
             t[3][k] is v
+        if t[10] != null and k == "__mode":
+            lr_modechanged of [t, v]
         return null
     if k == null:
         lr_rterr of [site, "table index is nil"]
@@ -1138,13 +1195,8 @@ define lr_next(t, k) as:
             cursor is store.positions[lr_iterkey of (k)]
             if cursor == null:
                 lr_throw of ("invalid key to 'next'")
-        elif len of store.order > len of store.entries * 2:
-            store.order is keys of store.entries
-            store.positions is {}
-            for code in store.order:
-                cursor is cursor + 1
-                store.positions[code] is cursor
-            cursor is 0
+        else:
+            lr_weakcompact of (store)
         loop while cursor < len of store.order:
             local pair is lr_weakentry of [store, store.order[cursor]]
             if pair != null:
@@ -3385,7 +3437,7 @@ define lr_d_upvalueid(A) as:
     local cell is u[0][n - 1]
     if len of cell < 2:
         append of [cell, lr_cellid of null]
-    return [{"id": cell[1], "a": [], "h": {}, "o": {}, "mt": null, "ud": true}]
+    return [{"id": cell[1], "light": true, "a": [], "h": {}, "o": {}, "mt": null, "ud": true}]
 
 # ------------------------------------------------------------ debug.getinfo
 # In scope (GAPS.md): currentline and short_src. Level k names the function
