@@ -1,0 +1,1 @@
+- Preserve empty environment values in os.getenv when the host distinguishes them from missing variables.

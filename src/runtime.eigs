@@ -2796,8 +2796,9 @@ define lr_os_difftime(A) as:
 
 define lr_os_getenv(A) as:
     local v is env_get of (lr_checkstr of [A, 0, "getenv"])
-    # env_get answers "" for an unset variable, so an empty one reads as unset
-    if type of v != "str" or v == "":
+    # An empty name cannot be set. Use it to recognize older runtimes
+    # that collapse an unset variable and an empty string into "".
+    if v == null or (v == "" and (env_get of "") == ""):
         return [null]
     return [v]
 
